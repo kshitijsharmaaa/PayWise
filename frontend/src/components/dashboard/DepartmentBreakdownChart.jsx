@@ -1,0 +1,88 @@
+import React from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+
+const departmentData = [
+  { name: 'Engineering', value: 54000, color: '#6366f1' },
+  { name: 'Product & Design', value: 24500, color: '#06b6d4' },
+  { name: 'Sales & Growth', value: 31000, color: '#10b981' },
+  { name: 'HR & People', value: 12500, color: '#f59e0b' },
+  { name: 'Operations & Legal', value: 16450, color: '#ec4899' },
+];
+
+export default function DepartmentBreakdownChart() {
+  const total = departmentData.reduce((acc, curr) => acc + curr.value, 0);
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+      const data = payload[0];
+      const percent = ((data.value / total) * 100).toFixed(1);
+      return (
+        <div className="p-3 bg-slate-900/95 border border-slate-700/80 rounded-xl shadow-xl backdrop-blur-md text-xs">
+          <p className="font-bold text-white mb-1">{data.name}</p>
+          <p className="font-mono text-indigo-400 font-semibold">
+            ${data.value.toLocaleString()} ({percent}%)
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm flex flex-col justify-between">
+      <div>
+        <h2 className="text-sm lg:text-base font-bold text-white tracking-tight">
+          Department Allocation
+        </h2>
+        <p className="text-xs text-slate-400">
+          Monthly salary cost distribution across cost centers
+        </p>
+      </div>
+
+      <div className="h-48 sm:h-52 w-full my-2 relative flex items-center justify-center">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={departmentData}
+              innerRadius={55}
+              outerRadius={75}
+              paddingAngle={4}
+              dataKey="value"
+            >
+              {departmentData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+              ))}
+            </Pie>
+            <Tooltip content={<CustomTooltip />} />
+          </PieChart>
+        </ResponsiveContainer>
+        {/* Center label */}
+        <div className="absolute text-center pointer-events-none">
+          <span className="text-[10px] text-slate-400 font-medium block">Total Spend</span>
+          <span className="text-sm font-bold font-mono text-white">
+            ${(total / 1000).toFixed(0)}k
+          </span>
+        </div>
+      </div>
+
+      {/* Legend list */}
+      <div className="space-y-1.5 pt-2 border-t border-slate-800/80 text-xs">
+        {departmentData.map((dep, idx) => {
+          const share = ((dep.value / total) * 100).toFixed(0);
+          return (
+            <div key={idx} className="flex items-center justify-between text-slate-300">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: dep.color }} />
+                <span>{dep.name}</span>
+              </div>
+              <div className="flex items-center gap-2 font-mono">
+                <span className="text-slate-400 text-[11px]">{share}%</span>
+                <span className="font-semibold text-white">${(dep.value / 1000).toFixed(1)}k</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
