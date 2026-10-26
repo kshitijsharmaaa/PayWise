@@ -26,3 +26,27 @@ When package download network access is confirmed:
 .\.venv\Scripts\Activate.ps1
 pip install -r backend/requirements.txt
 ```
+
+## Local security settings
+
+The Django settings read `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, and the existing
+`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` values from the
+process environment. No real `.env` file is included or required by the settings.
+
+For local PowerShell development, set debug mode and generate a temporary key in
+the current shell without writing it to the repository:
+
+```powershell
+$env:DEBUG = 'true'
+$env:SECRET_KEY = (& "$env:LOCALAPPDATA\PayWise\venv\Scripts\python.exe" -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
+$env:ALLOWED_HOSTS = 'localhost,127.0.0.1,[::1]'
+```
+
+That generated key lasts only for the current shell. Generate and store a stable
+secret in a protected environment or secret manager if sessions must persist.
+When `DEBUG` is false, settings require both `SECRET_KEY` and `ALLOWED_HOSTS`.
+Never commit either value.
+
+If the former development key was committed or shared, replace it with a new
+secret before deployment and invalidate sessions or signed data that relied on
+the old key. This change does not rotate any key automatically.
