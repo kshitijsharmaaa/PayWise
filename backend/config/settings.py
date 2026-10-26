@@ -11,22 +11,47 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import warnings
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# Read security-sensitive settings from the process environment.
+DEBUG_VALUE = os.environ.get('DEBUG', 'false').strip().lower()
+if DEBUG_VALUE not in {'1', 'true', 'yes', 'on', '0', 'false', 'no', 'off'}:
+    raise ImproperlyConfigured('DEBUG must be a boolean value (true or false).')
+DEBUG = DEBUG_VALUE in {'1', 'true', 'yes', 'on'}
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-)qa&-p-3ai#ojm430%95$bj(elrb0au_5lisw-@uj!v=@iz7$-'
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'SECRET_KEY must be set in the environment when DEBUG is false.'
+        )
+    SECRET_KEY = get_random_secret_key()
+    warnings.warn(
+        'SECRET_KEY is temporary for this local development process. Set SECRET_KEY '
+        'in your environment to keep sessions valid across restarts.',
+        RuntimeWarning,
+        stacklevel=2,
+    )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', '').split(',')
+    if host.strip()
+]
+if DEBUG and not ALLOWED_HOSTS:
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+elif not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        'ALLOWED_HOSTS must contain the production host names when DEBUG is false.'
+    )
 
 
 # Application definition
@@ -41,6 +66,10 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'employees',
+    'attendance',
+    'leaves',
+    'salary_components',
+    'payroll',
 ]
 
 MIDDLEWARE = [
