@@ -15,7 +15,7 @@ import Badge from '../common/Badge';
 export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
   const getTabTitle = (tab) => {
     const titles = {
-      dashboard: 'Executive Dashboard & Payroll Overview',
+      dashboard: 'Dashboard',
       employees: 'Employee Directory & Profiles',
       departments: 'Department & Cost Centers',
       attendance: 'Attendance & Clock-in Records',
@@ -23,16 +23,16 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
       salaries: 'Salary Grades & Compensation Slabs',
       payroll: 'Monthly Payroll Processing Run',
       payslips: 'Payslip Generation & Archive',
-      reports: 'Financial Audits & Analytics Reports',
+      reports: 'Reports & Analytics',
       settings: 'Portal Settings & Permissions',
     };
     return titles[tab] || 'Dashboard';
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 lg:px-8 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
+    <header className="paywise-topbar sticky top-0 z-30 grid bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
       {/* Left side: Hamburger + Page Title */}
-      <div className="flex items-center gap-4">
+      <div className="paywise-topbar__identity flex items-center gap-4 min-w-0">
         <button
           onClick={onMenuClick}
           className="p-2 text-slate-400 rounded-lg hover:text-white hover:bg-slate-800 lg:hidden focus:outline-none"
@@ -41,44 +41,42 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
           <Menu className="w-5 h-5" />
         </button>
 
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base lg:text-lg font-bold text-white tracking-tight">
+        <div className="paywise-topbar__copy min-w-0">
+          <div className="paywise-topbar__title-row flex items-center gap-2 min-w-0">
+            <h1 className="paywise-topbar__title text-base lg:text-lg font-semibold text-white tracking-tight min-w-0">
               {getTabTitle(currentTab)}
             </h1>
-            <span className="hidden sm:inline-flex">
+            <span className="paywise-topbar__date inline-flex shrink-0">
               <Badge variant="primary" size="xs">
                 Oct 2026
               </Badge>
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 hidden sm:block">
-            PayWise Management Portal • Multi-tier salary & compensation tracking
-          </p>
+          <p className="paywise-topbar__subtitle text-[11px] text-slate-400">PayWise - Payroll and employee operations</p>
         </div>
       </div>
 
       {/* Right side controls */}
-      <div className="flex items-center gap-3">
+      <div className="paywise-topbar__actions flex items-center gap-3 min-w-0">
         {/* Search Bar */}
-        <div className="relative hidden md:block w-48 lg:w-64">
+        <div className="paywise-topbar__search relative hidden md:block w-48 lg:w-64 min-w-0">
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Search employee, ID, payslip..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-800/80 border border-slate-700/80 rounded-lg text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500"
+            placeholder="Search employees, ID, payslips..."
+            className="paywise-topbar__search-input w-full min-w-0 pl-9 pr-3 py-1.5 text-xs bg-slate-800/80 border border-slate-700/80 rounded-lg text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500"
           />
         </div>
 
         {/* Pay Period Dropdown Selector */}
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/80 text-xs font-medium text-slate-300">
+        <div className="paywise-topbar__period hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg shrink-0 bg-slate-800/70 border border-slate-700/80 text-xs font-medium text-slate-300">
           <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Pay Period: <strong>01 Oct – 31 Oct 2026</strong></span>
+          <span>Pay Period: <strong>01 Oct - 31 Oct 2026</strong></span>
         </div>
 
         {/* Notifications */}
         <button
-          className="relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
+          className="paywise-topbar__notification relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors shrink-0"
           title="System Notifications"
         >
           <Bell className="w-4 h-4" />
@@ -88,15 +86,15 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
         {/* Primary CTA: Process Payroll */}
         <button
           onClick={onQuickAction}
-          className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/30 transition-all active:scale-[0.98]"
+          aria-label="Quick run payroll" title="Quick run payroll" className="paywise-topbar__action hidden sm:flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/30 transition-all active:scale-[0.98]"
         >
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
           <span>Quick Run Payroll</span>
         </button>
 
         {/* Profile Card */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold ring-2 ring-slate-800">
+        <div className="paywise-topbar__profile flex items-center gap-2 pl-2 border-l border-slate-800 shrink-0">
+          <div className="paywise-avatar w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold ring-2 ring-slate-800">
             HR
           </div>
           <div className="hidden lg:block text-left">

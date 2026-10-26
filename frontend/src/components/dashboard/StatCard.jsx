@@ -42,7 +42,8 @@ export default function StatCard({
 
   return (
     <div
-      className={`relative p-5 rounded-2xl bg-gradient-to-b ${scheme.gradient} bg-slate-900/60 border ${scheme.border} backdrop-blur-sm transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 group`}
+      data-tone={colorScheme}
+      className={`paywise-stat-card relative p-5 rounded-2xl bg-gradient-to-b ${scheme.gradient} bg-slate-900/60 border ${scheme.border} backdrop-blur-sm transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 group`}
     >
       <div className="flex items-start justify-between">
         <div className="space-y-1">
@@ -61,7 +62,8 @@ export default function StatCard({
           )}
         </div>
 
-        <div className={`p-3 rounded-xl ${scheme.iconBg} ring-1 ring-white/10 group-hover:scale-105 transition-transform`}>
+        <div data-tone={colorScheme}
+          className={`paywise-stat-card__icon p-3 rounded-xl ${scheme.iconBg} ring-1 ring-white/10 group-hover:scale-105 transition-transform`}>
           {Icon && <Icon className="w-5 h-5 stroke-[2]" />}
         </div>
       </div>

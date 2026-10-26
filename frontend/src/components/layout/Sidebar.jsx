@@ -50,7 +50,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
     {
       group: 'Intelligence & Config',
       items: [
-        { id: 'reports', label: 'Reports & Audits', icon: BarChart3 },
+        { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
         { id: 'settings', label: 'Settings', icon: Settings },
       ],
     },
@@ -68,14 +68,14 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 flex flex-col bg-slate-900/95 border-r border-slate-800 backdrop-blur-xl transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`paywise-sidebar fixed top-0 bottom-0 left-0 z-50 w-60 flex flex-col bg-slate-900/95 border-r border-slate-800 backdrop-blur-xl transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand header */}
         <div className="flex items-center justify-between h-16 px-5 border-b border-slate-800/80">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 text-white shadow-lg shadow-indigo-500/20">
+            <div className="paywise-brand-mark flex items-center justify-center w-10 h-10 rounded-xl bg-[#b58b63] text-white">
               <Coins className="w-5 h-5 text-white stroke-[2.2]" />
             </div>
             <div>
@@ -121,6 +121,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
                         setCurrentTab(item.id);
                         setIsMobileOpen(false);
                       }}
+                      data-active={isActive}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all group ${
                         isActive
                           ? 'bg-gradient-to-r from-indigo-600/90 to-indigo-700/80 text-white shadow-md shadow-indigo-600/20 font-semibold'

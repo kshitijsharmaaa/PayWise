@@ -26,7 +26,7 @@ export default function PayrollSummaryChart() {
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
-        <div className="p-3 bg-slate-900/95 border border-slate-700/80 rounded-xl shadow-xl backdrop-blur-md text-xs">
+        <div className="p-3 bg-white border border-slate-200 rounded-xl shadow-xl backdrop-blur-md text-xs">
           <p className="font-bold text-white mb-2">{label} Breakdown</p>
           {payload.map((entry, index) => (
             <div key={`item-${index}`} className="flex items-center justify-between gap-4 py-0.5">
@@ -49,7 +49,7 @@ export default function PayrollSummaryChart() {
   };
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+    <div className="paywise-chart-panel p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h2 className="text-sm lg:text-base font-bold text-white tracking-tight">
@@ -77,44 +77,44 @@ export default function PayrollSummaryChart() {
             data={mockMonthlyPayrollData}
             margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e9e6ed" opacity={0.5} vertical={false} />
             <XAxis
               dataKey="month"
-              stroke="#94a3b8"
+              stroke="#898592"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: '#e5ded1' }}
             />
             <YAxis
-              stroke="#94a3b8"
+              stroke="#898592"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: '#e5ded1' }}
               tickFormatter={(val) => `$${val / 1000}k`}
             />
             <Tooltip content={<CustomTooltip />} />
             <Legend
-              wrapperStyle={{ paddingTop: '12px', fontSize: '11px', color: '#94a3b8' }}
+              wrapperStyle={{ paddingTop: '12px', fontSize: '11px', color: '#777166' }}
               iconType="circle"
             />
-            <Bar
+            <Bar isAnimationActive animationDuration={650} animationEasing="ease-out"
               dataKey="netPay"
               name="Net Disbursed Pay"
-              fill="#6366f1"
+              fill="#8d7154"
               stackId={viewType === 'stacked' ? 'a' : undefined}
               radius={viewType === 'stacked' ? [0, 0, 0, 0] : [4, 4, 0, 0]}
             />
-            <Bar
+            <Bar isAnimationActive animationDuration={650} animationEasing="ease-out"
               dataKey="allowances"
               name="Allowances & Bonus"
-              fill="#06b6d4"
+              fill="#a4a18d"
               stackId={viewType === 'stacked' ? 'a' : undefined}
               radius={viewType === 'stacked' ? [0, 0, 0, 0] : [4, 4, 0, 0]}
             />
-            <Bar
+            <Bar isAnimationActive animationDuration={650} animationEasing="ease-out"
               dataKey="deductions"
               name="Taxes & Deductions"
-              fill="#f43f5e"
+              fill="#bf9d6d"
               stackId={viewType === 'stacked' ? 'a' : undefined}
               radius={viewType === 'stacked' ? [4, 4, 0, 0] : [4, 4, 0, 0]}
             />

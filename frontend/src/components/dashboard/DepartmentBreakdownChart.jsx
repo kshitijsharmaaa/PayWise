@@ -2,11 +2,11 @@ import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 
 const departmentData = [
-  { name: 'Engineering', value: 54000, color: '#6366f1' },
-  { name: 'Product & Design', value: 24500, color: '#06b6d4' },
-  { name: 'Sales & Growth', value: 31000, color: '#10b981' },
-  { name: 'HR & People', value: 12500, color: '#f59e0b' },
-  { name: 'Operations & Legal', value: 16450, color: '#ec4899' },
+  { name: 'Engineering', value: 54000, color: '#8d7154' },
+  { name: 'Product & Design', value: 24500, color: '#a4a18d' },
+  { name: 'Sales & Growth', value: 31000, color: '#777c67' },
+  { name: 'HR & People', value: 12500, color: '#bf9d6d' },
+  { name: 'Operations & Legal', value: 16450, color: '#9a5545' },
 ];
 
 export default function DepartmentBreakdownChart() {
@@ -17,7 +17,7 @@ export default function DepartmentBreakdownChart() {
       const data = payload[0];
       const percent = ((data.value / total) * 100).toFixed(1);
       return (
-        <div className="p-3 bg-slate-900/95 border border-slate-700/80 rounded-xl shadow-xl backdrop-blur-md text-xs">
+        <div className="p-3 bg-white border border-slate-200 rounded-xl shadow-xl backdrop-blur-md text-xs">
           <p className="font-bold text-white mb-1">{data.name}</p>
           <p className="font-mono text-indigo-400 font-semibold">
             ${data.value.toLocaleString()} ({percent}%)
@@ -29,7 +29,7 @@ export default function DepartmentBreakdownChart() {
   };
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm flex flex-col justify-between">
+    <div className="paywise-chart-panel paywise-department-panel p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm flex flex-col justify-between">
       <div>
         <h2 className="text-sm lg:text-base font-bold text-white tracking-tight">
           Department Allocation
@@ -43,6 +43,9 @@ export default function DepartmentBreakdownChart() {
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
+              isAnimationActive
+              animationDuration={650}
+              animationEasing="ease-out"
               data={departmentData}
               innerRadius={55}
               outerRadius={75}
@@ -50,7 +53,7 @@ export default function DepartmentBreakdownChart() {
               dataKey="value"
             >
               {departmentData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                <Cell key={`cell-${index}`} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />

@@ -15,7 +15,7 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
       title: 'Run October Batch',
       desc: 'Calculate tax, attendance penalties & disburse salary',
       icon: PlayCircle,
-      gradient: 'from-indigo-600 to-indigo-700',
+      tone: 'bronze',
       action: onRunPayroll,
       buttonText: 'Process Run',
     },
@@ -23,7 +23,7 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
       title: 'Onboard Employee',
       desc: 'Add employee profile, department & assign salary grade',
       icon: UserPlus,
-      gradient: 'from-cyan-600 to-teal-700',
+      tone: 'olive',
       action: onAddEmployee,
       buttonText: 'New Employee',
     },
@@ -31,7 +31,7 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
       title: 'Export Tax & Payslips',
       desc: 'Download all generated payslips and monthly audit spreadsheets',
       icon: FileDown,
-      gradient: 'from-violet-600 to-purple-700',
+      tone: 'terracotta',
       action: () => alert('Bulk payslip export will connect to backend API.'),
       buttonText: 'Download ZIP',
     },
@@ -39,14 +39,14 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
       title: 'Attendance Auto-Sync',
       desc: 'Sync biometric clock-ins and unpaid leave deductions',
       icon: CalendarCheck,
-      gradient: 'from-emerald-600 to-green-700',
+      tone: 'ink',
       action: () => alert('Biometric sync scheduled with Django backend.'),
       buttonText: 'Sync Leaves',
     },
   ];
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+    <div className="paywise-action-panel p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
       <div className="mb-4">
         <h2 className="text-base font-bold text-white tracking-tight">
           HR Quick Actions & Workflows
@@ -62,11 +62,12 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
           return (
             <div
               key={idx}
-              className="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 hover:border-slate-600 transition-all flex flex-col justify-between group"
+              className="paywise-action-card p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 hover:border-slate-600 transition-all flex flex-col justify-between group"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className={`p-2.5 rounded-lg bg-gradient-to-tr ${act.gradient} text-white shadow-md`}>
+                  <div data-tone={act.tone}
+                    className="paywise-action-icon p-2.5 rounded-lg text-white">
                     <Icon className="w-4 h-4 stroke-[2.2]" />
                   </div>
                 </div>
