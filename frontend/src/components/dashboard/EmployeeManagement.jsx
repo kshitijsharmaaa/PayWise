@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, Users, Eye, X, UserRound, Building2, CalendarDays, BriefcaseBusiness, LoaderCircle, RotateCw } from 'lucide-react';
 import Badge from '../common/Badge';
 import Modal from '../common/Modal';
-import { departmentService, designationService } from '../../services/organizationApi';
+import { employeeService, departmentService, designationService } from '../../services/organizationApi';
 
 const emptyForm = { name: '', department: '', designation: '', joiningDate: '', status: 'Active' };
 const statusVariant = { Active: 'success', 'On leave': 'warning', Inactive: 'neutral' };
 
 function formatDate(value) {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
@@ -24,6 +24,50 @@ export default function EmployeeManagement({ employees, setEmployees }) {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [lookups, setLookups] = useState({ departments: [], designations: [], loading: true, errors: [] });
+  const [employeeLoad, setEmployeeLoad] = useState({ loading: true, error: '' });
+
+  const loadEmployees = useCallback(async () => {
+    setEmployeeLoad({ loading: true, error: '' });
+
+    try {
+      const data = await employeeService.list();
+      if (!Array.isArray(data)) {
+        throw new Error('Unexpected employee API response.');
+      }
+
+      const departmentResult = await departmentService.list().catch(() => []);
+      const designationResult = await designationService.list().catch(() => []);
+      const departmentNames = new Map(departmentResult.map((item) => [item.id, item.name]));
+      const designationNames = new Map(designationResult.map((item) => [item.id, item.title]));
+
+      setEmployees(data.map((item) => ({
+        id: item.employee_id,
+        name: item.full_name || item.name || `Employee ${item.employee_id}`,
+        department: departmentNames.get(item.department) || String(item.department ?? 'Unassigned'),
+        designation: designationNames.get(item.designation) || String(item.designation ?? 'Unassigned'),
+        joiningDate: item.hire_date || '',
+        status: item.employment_status
+          ? item.employment_status.charAt(0).toUpperCase() + item.employment_status.slice(1)
+          : 'Active',
+        backendId: item.id,
+        userId: item.user,
+      })));
+
+      setEmployeeLoad({ loading: false, error: '' });
+    } catch (error) {
+      setEmployeeLoad({
+        loading: false,
+        error: error.response?.status === 401 || error.response?.status === 403
+          ? 'You do not have permission to view employee records. Check your account permissions.'
+          : 'Could not load employees from Django. Check the backend connection and try again.',
+      });
+    }
+  }, [setEmployees]);
+
+  useEffect(() => {
+    loadEmployees();
+  }, [loadEmployees]);
+
   const departments = useMemo(() => [...new Set(employees.map((employee) => employee.department))].sort(), [employees]);
   const readLookupList = (data, field, label) => {
     if (!Array.isArray(data) || data.some((item) => !item || item.id == null || typeof item[field] !== 'string')) {
@@ -137,7 +181,7 @@ export default function EmployeeManagement({ employees, setEmployees }) {
 
       <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm" aria-live="polite">
         {lookups.loading ? (
-          <p className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-violet-600" />Loading department and designation lookup options…</p>
+          <p className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-violet-600" />Loading department and designation lookup optionsâ€¦</p>
         ) : lookups.errors.length > 0 ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">{lookups.errors.map((error) => <p key={error} className="text-xs text-rose-700">{error}</p>)}<p className="text-[11px] text-slate-500">The directory remains sample data; the form keeps its local sample options where a lookup did not load.</p></div>
@@ -211,3 +255,5 @@ export default function EmployeeManagement({ employees, setEmployees }) {
     </section>
   );
 }
+
+

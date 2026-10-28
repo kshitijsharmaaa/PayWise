@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
+import Login from './components/Login';
 import Sidebar from './components/layout/Sidebar';
 import TopNavbar from './components/layout/TopNavbar';
 import StatCard from './components/dashboard/StatCard';
@@ -9,7 +10,7 @@ import QuickActions from './components/dashboard/QuickActions';
 import Modal from './components/common/Modal';
 import Badge from './components/common/Badge';
 import EmployeeManagement from './components/dashboard/EmployeeManagement';
-import employeeMockData from './data/employeeMockData';
+
 import AttendanceManagement from './components/dashboard/AttendanceManagement';
 import LeaveManagement from './components/dashboard/LeaveManagement';
 import attendanceMockData from './data/attendanceMockData';
@@ -35,8 +36,19 @@ import {
 } from 'lucide-react';
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => Boolean(localStorage.getItem('paywise_access_token'))
+  );
+
+  const handleLogout = () => {
+    localStorage.removeItem('paywise_access_token');
+    localStorage.removeItem('paywise_refresh_token');
+    setIsAuthenticated(false);
+  };
+
+
   const [currentTab, setCurrentTab] = useState('dashboard');
-  const [employees, setEmployees] = useState(employeeMockData);
+  const [employees, setEmployees] = useState([]);
   const [attendanceRecords] = useState(attendanceMockData);
   const [leaveRequests, setLeaveRequests] = useState(leaveMockData);
   const [payrollPeriod, setPayrollPeriod] = useState('2026-10');
@@ -54,6 +66,10 @@ export default function App() {
       setIsPayrollSuccess(false);
     }, 2000);
   };
+
+  if (!isAuthenticated) {
+    return <Login onLogin={() => setIsAuthenticated(true)} />;
+  }
 
   return (
     <div className="paywise-workspace relative isolate min-h-screen text-slate-900 flex">
@@ -206,7 +222,7 @@ export default function App() {
       <Modal
         isOpen={!!selectedEmployee}
         onClose={() => setSelectedEmployee(null)}
-        title={selectedEmployee ? `Employee Payslip Ã¢â‚¬â€ ${selectedEmployee.name}` : ''}
+        title={selectedEmployee ? `Employee Payslip ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${selectedEmployee.name}` : ''}
       >
         {selectedEmployee && (
           <div className="space-y-4 text-xs">
@@ -337,3 +353,6 @@ export default function App() {
     </div>
   );
 }
+
+
+
