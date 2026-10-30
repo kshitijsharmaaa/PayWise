@@ -1,6 +1,10 @@
 ﻿import { useState } from 'react';
 import { authService } from '../services/authService';
+import { lazy, Suspense } from 'react';
+import ProfessionalWalkers from './ProfessionalWalkers';
 import '../login.css';
+
+const LoginCharacterScene = lazy(() => import('./LoginCharacterScene'));
 
 const workCards = [
   { label: 'PAYROLL', detail: 'Monthly cycle', icon: '▤', className: 'work-card--payroll' },
@@ -14,6 +18,7 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [characterFallback, setCharacterFallback] = useState(true);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -77,6 +82,13 @@ export default function Login({ onLogin }) {
             <div className="pw-scene-desk" />
             <div className="pw-scene-monitor"><span>PW</span></div>
             <div className="pw-scene-floor" />
+            <Suspense fallback={(
+              <div className="pw-login-character-stage">
+                <ProfessionalWalkers />
+              </div>
+            )}>
+              <LoginCharacterScene onFallbackChange={setCharacterFallback} />
+            </Suspense>
 
             {workCards.map((card) => (
               <div className={`pw-work-card ${card.className}`} key={card.label}>
@@ -89,37 +101,9 @@ export default function Login({ onLogin }) {
               </div>
             ))}
 
-            <div className="pw-runner-lane">
-              <div className="pw-runner pw-runner--male" aria-label="Male professional running to the right">
-                <span className="pw-runner-shadow" />
-                <span className="pw-runner-person pw-male-person">
-                  <span className="pw-person-head">●</span>
-                  <span className="pw-person-body" />
-                  <span className="pw-person-arm pw-arm-one" />
-                  <span className="pw-person-arm pw-arm-two" />
-                  <span className="pw-person-leg pw-leg-one" />
-                  <span className="pw-person-leg pw-leg-two" />
-                  <span className="pw-person-bag">▰</span>
-                </span>
-              </div>
-              <div className="pw-runner pw-runner--female" aria-label="Female professional running to the left">
-                <span className="pw-runner-shadow" />
-                <span className="pw-runner-person pw-female-person">
-                  <span className="pw-person-head">●</span>
-                  <span className="pw-person-hair" />
-                  <span className="pw-person-body" />
-                  <span className="pw-person-arm pw-arm-one" />
-                  <span className="pw-person-arm pw-arm-two" />
-                  <span className="pw-person-leg pw-leg-one" />
-                  <span className="pw-person-leg pw-leg-two" />
-                  <span className="pw-person-bag">▰</span>
-                </span>
-              </div>
-            </div>
-
             <div className="pw-scene-caption">
               <span className="pw-caption-line" />
-              <span>BUSY DAYS. BETTER SYSTEMS.</span>
+              <span>{characterFallback ? 'TEMPORARY CSS FALLBACK · 3D MODELS NOT READY' : 'BUSY DAYS. BETTER SYSTEMS.'}</span>
             </div>
           </div>
         </div>

@@ -90,27 +90,28 @@
 .work-card--attendance { top: 25px; left: 16px; animation-delay: -2.2s; }
 .work-card--people { top: 83px; right: 20px; animation-delay: -3.1s; }
 
-.pw-runner-lane { position: absolute; inset: 75px 0 17px; z-index: 3; overflow: hidden; pointer-events: none; }
+.pw-login-character-stage { position: absolute; inset: 75px 0 17px; z-index: 3; overflow: hidden; pointer-events: none; }
+.pw-login-character-stage canvas, .pw-webgl-fallback { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.pw-runner-lane { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .pw-runner { position: absolute; bottom: 0; width: 66px; height: 132px; animation-timing-function: linear; animation-iteration-count: infinite; }
-.pw-runner--male { left: -90px; animation-name: pw-run-right; animation-duration: 10s; }
-.pw-runner--female { right: -90px; animation-name: pw-run-left; animation-duration: 12s; animation-delay: -5s; }
+.pw-runner--male { right: -90px; animation-name: pw-run-left; animation-duration: 11.6s; animation-delay: -3.7s; }
+.pw-runner--female { left: -90px; animation-name: pw-run-right; animation-duration: 9.8s; animation-delay: -1.3s; }
 .pw-runner-person { position: absolute; inset: 0; display: block; transform-origin: 50% 90%; animation: pw-running-bob .38s ease-in-out infinite alternate; }
 .pw-runner--female .pw-runner-person { animation-delay: -.19s; }
 .pw-person-head { position: absolute; z-index: 3; top: 5px; left: 23px; width: 23px; height: 25px; overflow: hidden; border: 1px solid rgb(48 45 41 / 12%); border-radius: 48% 48% 45% 45%; color: transparent; background: #bd8d70; }
 .pw-male-person .pw-person-head::after { position: absolute; top: 0; right: 0; left: 0; height: 7px; border-radius: 9px 9px 0 0; background: #302d29; content: ""; }
 .pw-female-person .pw-person-head { background: #b98062; }
-.pw-person-hair { position: absolute; z-index: 4; top: 0; left: 20px; width: 26px; height: 19px; border-radius: 60% 50% 35% 20%; background: #49362d; transform: rotate(-12deg); }
-.pw-person-body { position: absolute; top: 29px; left: 20px; width: 31px; height: 48px; border-radius: 10px 10px 7px 7px; background: #f7f0e5; transform: rotate(-12deg); }
-.pw-male-person .pw-person-body { background: #9a5545; }
-.pw-female-person .pw-person-body { background: #f7f0e5; }
+.pw-person-hair { position: absolute; z-index: 4; top: 0; left: 20px; width: 26px; height: 19px; border-radius: 60% 50% 35% 20%; background: #49362d; transform: rotate(-12deg); transform-origin: 70% 90%; animation: pw-accessory-sway .76s ease-in-out infinite alternate; }
+.pw-person-body { position: absolute; top: 29px; left: 20px; width: 31px; height: 48px; overflow: hidden; border-radius: 10px 10px 7px 7px; background: var(--login-ink); transform: rotate(-12deg); }
+.pw-person-body::after { position: absolute; top: 0; left: 12px; width: 8px; height: 24px; background: var(--login-ivory); clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%); content: ""; }
+.pw-male-person .pw-person-body::after { width: 5px; background: var(--login-terracotta); }
 .pw-person-arm { position: absolute; z-index: 2; top: 34px; left: 19px; width: 11px; height: 42px; border-radius: 10px; background: #b98062; transform-origin: 50% 8%; }
-.pw-arm-one { transform: rotate(35deg); animation: pw-arm-swing .38s ease-in-out infinite alternate; }
-.pw-arm-two { left: 43px; transform: rotate(-44deg); animation: pw-arm-swing .38s ease-in-out infinite alternate-reverse; }
-.pw-person-leg { position: absolute; top: 69px; left: 24px; width: 13px; height: 49px; border-radius: 8px; background: #302d29; transform-origin: 50% 7%; }
+.pw-arm-one { transform: rotate(35deg); animation: pw-arm-swing .38s ease-in-out infinite alternate-reverse; }
+.pw-arm-two { left: 43px; transform: rotate(-44deg); animation: pw-arm-swing .38s ease-in-out infinite alternate; }
+.pw-person-leg { position: absolute; top: 69px; left: 24px; width: 13px; height: 49px; border-radius: 8px; background: var(--login-ink); transform-origin: 50% 7%; }
 .pw-leg-one { animation: pw-leg-swing .38s ease-in-out infinite alternate; }
 .pw-leg-two { left: 38px; animation: pw-leg-swing .38s ease-in-out infinite alternate-reverse; }
-.pw-female-person .pw-person-leg { background: #9a5545; }
-.pw-person-bag { position: absolute; z-index: 5; top: 42px; left: 4px; padding: 4px 6px; border: 2px solid #9b7c5c; border-radius: 4px; color: #9a5545; background: #e4d3be; font-size: 15px; }
+.pw-person-bag { position: absolute; z-index: 5; top: 42px; left: 4px; padding: 4px 6px; border: 2px solid var(--login-bronze); border-radius: 4px; color: var(--login-bronze); background: var(--login-ink); font-size: 15px; transform-origin: 80% 10%; animation: pw-accessory-sway .5s ease-in-out infinite alternate-reverse; }
 .pw-runner-shadow { position: absolute; bottom: 0; left: 0; width: 70px; height: 8px; border-radius: 50%; background: rgb(48 45 41 / 14%); filter: blur(4px); animation: pw-shadow-pulse .38s ease-in-out infinite alternate; }
 .pw-scene-caption { position: absolute; bottom: 8px; left: 13px; z-index: 5; display: flex; align-items: center; gap: 8px; color: #8b7864; font-size: 8px; font-weight: 800; letter-spacing: .15em; }
 .pw-caption-line { width: 19px; height: 1px; background: var(--login-terracotta); }
@@ -156,6 +157,7 @@
 @keyframes pw-running-bob { from { translate: 0 -3px; rotate: -2deg; } to { translate: 0 3px; rotate: 2deg; } }
 @keyframes pw-arm-swing { from { rotate: -28deg; } to { rotate: 28deg; } }
 @keyframes pw-leg-swing { from { rotate: -35deg; } to { rotate: 35deg; } }
+@keyframes pw-accessory-sway { from { rotate: -3deg; } to { rotate: 3deg; } }
 @keyframes pw-shadow-pulse { from { scale: .85 1; opacity: .55; } to { scale: 1.1 1; opacity: .9; } }
 @keyframes pw-orbit-turn { to { rotate: 360deg; } }
 
