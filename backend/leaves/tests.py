@@ -86,6 +86,15 @@ class LeaveRequestApiTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual([item['id'] for item in response.data], [own.pk])
 
+    def test_staff_can_view_requests_for_all_employees(self):
+        own = self.make_request()
+        other = self.make_request(employee=self.other_employee, start_date=date(2025, 4, 1), end_date=date(2025, 4, 1))
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        response = client.get(reverse('leave-request-list'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual({item['id'] for item in response.data}, {own.pk, other.pk})
+
     def test_employee_create_is_pending_and_review_fields_are_protected(self):
         client = APIClient()
         client.force_authenticate(self.employee_user)
@@ -124,6 +133,39 @@ class LeaveRequestApiTests(TestCase):
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_application_requires_leave_type_dates_and_reason(self):
+        client = APIClient()
+        client.force_authenticate(self.employee_user)
+        response = client.post(reverse('leave-request-list'), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        for field in ('leave_type', 'start_date', 'end_date', 'reason'):
+            self.assertIn(field, response.data)
+
+    def test_application_rejects_blank_reason(self):
+        client = APIClient()
+        client.force_authenticate(self.employee_user)
+        response = client.post(reverse('leave-request-list'), {
+            'leave_type': LeaveRequest.LeaveType.PERSONAL,
+            'start_date': '2025-04-01',
+            'end_date': '2025-04-01',
+            'reason': '   ',
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('reason', response.data)
+
+    def test_overlapping_pending_or_approved_leave_is_rejected(self):
+        self.make_request(start_date=date(2025, 3, 10), end_date=date(2025, 3, 12))
+        client = APIClient()
+        client.force_authenticate(self.employee_user)
+        response = client.post(reverse('leave-request-list'), {
+            'leave_type': LeaveRequest.LeaveType.SICK,
+            'start_date': '2025-03-12',
+            'end_date': '2025-03-13',
+            'reason': 'Medical appointment',
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('end_date', response.data)
 
     def test_employee_can_edit_and_delete_only_own_pending_request(self):
         pending = self.make_request()
@@ -182,12 +224,15 @@ class LeaveRequestApiTests(TestCase):
         client.force_authenticate(self.staff_user)
         response = client.post(
             reverse('leave-request-approve', args=[leave_request.pk]),
+            {'remarks': 'Approved by HR'},
+            format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         leave_request.refresh_from_db()
         self.assertEqual(leave_request.status, LeaveRequest.Status.APPROVED)
         self.assertEqual(leave_request.reviewer, self.staff_user)
         self.assertIsNotNone(leave_request.reviewed_at)
+        self.assertEqual(leave_request.review_remarks, 'Approved by HR')
 
     def test_staff_can_reject_pending_request(self):
         leave_request = self.make_request()
@@ -195,12 +240,15 @@ class LeaveRequestApiTests(TestCase):
         client.force_authenticate(self.staff_user)
         response = client.post(
             reverse('leave-request-reject', args=[leave_request.pk]),
+            {'remarks': 'Please coordinate team coverage before reapplying.'},
+            format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         leave_request.refresh_from_db()
         self.assertEqual(leave_request.status, LeaveRequest.Status.REJECTED)
         self.assertEqual(leave_request.reviewer, self.staff_user)
         self.assertIsNotNone(leave_request.reviewed_at)
+        self.assertEqual(leave_request.review_remarks, 'Please coordinate team coverage before reapplying.')
 
     def test_staff_cannot_review_own_leave_request(self):
         leave_request = self.make_request(employee=self.staff_employee)

@@ -47,6 +47,23 @@ secret in a protected environment or secret manager if sessions must persist.
 When `DEBUG` is false, settings require both `SECRET_KEY` and `ALLOWED_HOSTS`.
 Never commit either value.
 
+## Password reset email
+
+Password reset email is disabled until `EMAIL_HOST` and `DEFAULT_FROM_EMAIL` are
+set. Use `backend/.env.example` as a reference and configure the values in the
+backend process environment (the project does not load `.env` files). Set `EMAIL_HOST_USER` and
+`EMAIL_HOST_PASSWORD` using your provider's SMTP credentials or a secret manager;
+do not commit them. Use TLS on the provider's documented port (commonly 587) and
+keep `EMAIL_USE_SSL=false` when using STARTTLS. For implicit TLS (commonly port
+465), set `EMAIL_USE_SSL=true` and `EMAIL_USE_TLS=false`. Set `FRONTEND_URL` to
+the public frontend origin so reset links return to `/reset-password`.
+
+When SMTP is not configured, reset requests still receive the same generic
+confirmation response, but no email is sent. The page explains that delivery is
+not configured; use an SMTP test account or provider for development. The
+console email backend is intentionally not used because it would print reset
+tokens in server output.
+
 If the former development key was committed or shared, replace it with a new
 secret before deployment and invalidate sessions or signed data that relied on
 the old key. This change does not rotate any key automatically.

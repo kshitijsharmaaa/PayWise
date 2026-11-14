@@ -10,51 +10,29 @@ import {
   ReceiptText,
   BarChart3,
   Settings,
-  ShieldCheck,
-  ChevronRight,
-  Sparkles,
-  ServerOff
+  TrendingUp,
+  History,
 } from 'lucide-react';
 import Badge from '../common/Badge';
+import { buildSidebarModel } from './sidebarModel';
 
-export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIsMobileOpen }) {
-  const navGroups = [
-    {
-      group: 'Overview',
-      items: [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: 'Live' },
-      ],
-    },
-    {
-      group: 'Organization',
-      items: [
-        { id: 'employees', label: 'Employees', icon: Users, count: 128 },
-        { id: 'departments', label: 'Departments', icon: Building2 },
-      ],
-    },
-    {
-      group: 'Time & Attendance',
-      items: [
-        { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
-        { id: 'leaves', label: 'Leave Requests', icon: CalendarOff, badge: '4 Pending', badgeVariant: 'warning' },
-      ],
-    },
-    {
-      group: 'Payroll & Compensation',
-      items: [
-        { id: 'salaries', label: 'Salary Structures', icon: Coins },
-        { id: 'payroll', label: 'Payroll Processing', icon: FileSpreadsheet, badge: 'Oct 2026', badgeVariant: 'primary' },
-        { id: 'payslips', label: 'Employee Payslips', icon: ReceiptText },
-      ],
-    },
-    {
-      group: 'Intelligence & Config',
-      items: [
-        { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
-        { id: 'settings', label: 'Settings', icon: Settings },
-      ],
-    },
-  ];
+const icons = {
+  dashboard: LayoutDashboard,
+  employees: Users,
+  departments: Building2,
+  attendance: CalendarCheck,
+  leaves: CalendarOff,
+  salaries: Coins,
+  'salary-history': History,
+  appraisals: TrendingUp,
+  payroll: FileSpreadsheet,
+  payslips: ReceiptText,
+  reports: BarChart3,
+  settings: Settings,
+};
+
+export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIsMobileOpen, identity, departmentName, report, profileLoading, profileError }) {
+  const model = buildSidebarModel({ identity, departmentName, report, loading: profileLoading, error: profileError });
 
   return (
     <>
@@ -90,29 +68,26 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
           </div>
         </div>
 
-        {/* Role indicator pill */}
+        {/* Signed-in user information */}
         <div className="px-4 pt-4 pb-2">
-          <div className="p-2.5 rounded-xl bg-slate-800/50 border border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
-              <span className="text-xs font-semibold text-slate-300">Admin / HR View</span>
-            </div>
-            <Badge variant="primary" size="xs">
-              <ShieldCheck className="w-3 h-3 mr-1 inline" /> Full Access
-            </Badge>
+          <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-800">
+            <p className="truncate text-xs font-semibold text-slate-100" title={model.name}>{model.name}</p>
+            <p className="mt-1 text-[11px] font-medium text-indigo-300">{model.role}</p>
+            {model.employeeId && <p className="mt-2 truncate text-[10px] text-slate-400">ID · {model.employeeId}</p>}
+            {model.department && <p className="mt-1 truncate text-[10px] text-slate-400">{model.department}</p>}
           </div>
         </div>
 
         {/* Navigation list */}
         <div className="flex-1 px-3 py-3 overflow-y-auto space-y-5">
-          {navGroups.map((group, idx) => (
-            <div key={idx}>
+          {model.groups.map((group) => (
+            <div key={group.group}>
               <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 {group.group}
               </p>
               <div className="space-y-1">
                 {group.items.map((item) => {
-                  const Icon = item.icon;
+                  const Icon = icons[item.id];
                   const isActive = currentTab === item.id;
                   return (
                     <button
@@ -147,11 +122,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
                         </Badge>
                       )}
 
-                      {item.count && (
-                        <span className="text-[11px] text-slate-500 font-mono">
-                          {item.count}
-                        </span>
-                      )}
                     </button>
                   );
                 })}
@@ -160,24 +130,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isMobileOpen, setIs
           ))}
         </div>
 
-        {/* Bottom Workspace Status Info */}
-        <div className="p-3 border-t border-slate-800 bg-slate-900/60">
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-300">Backend Status</span>
-              <span className="flex items-center gap-1 text-[10px] text-amber-400">
-                <ServerOff className="w-3 h-3" /> Offline / Standalone
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 leading-relaxed">
-              Kshitij (Backend) & Palak (Frontend)
-            </p>
-            <div className="pt-1 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/60">
-              <span>Frontend: Ready</span>
-              <span>API: Pending PyPI</span>
-            </div>
-          </div>
-        </div>
       </aside>
     </>
   );

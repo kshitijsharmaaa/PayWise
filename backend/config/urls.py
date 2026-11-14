@@ -17,14 +17,20 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from .auth_views import PasswordResetConfirmView, PasswordResetRequestView
+from .report_views import reports_overview
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/reports/overview/', reports_overview, name='reports-overview'),
     path('api/', include('employees.urls')),
     path('api/attendance/', include('attendance.urls')),
     path('api/leave-requests/', include('leaves.urls')),
     path('api/salary-components/', include('salary_components.urls')),
     path('api/payroll/', include('payroll.urls')),
+    path('api/appraisals/', include('appraisals.urls')),
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/password-reset/', PasswordResetRequestView.as_view(), name='password_reset_request'),
+    path('api/password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
 ]

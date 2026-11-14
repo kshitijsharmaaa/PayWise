@@ -3,16 +3,16 @@ import {
   Menu,
   Search,
   Bell,
-  Calendar,
-  Sparkles,
-  ChevronDown,
-  User,
-  ExternalLink,
   Plus
 } from 'lucide-react';
-import Badge from '../common/Badge';
 
-export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
+export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError }) {
+  const profile = identity?.profile;
+  const user = identity?.user || {};
+  const name = [profile?.first_name || user.first_name, profile?.last_name || user.last_name].filter(Boolean).join(' ').trim()
+    || user.username || (profileLoading ? 'Loading profile…' : profileError ? 'Profile unavailable' : 'Signed-in account');
+  const role = profileLoading ? 'Loading' : identity?.can_manage ? 'HR / Administrator' : profile ? 'Employee' : 'Account';
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
   const getTabTitle = (tab) => {
     const titles = {
       dashboard: 'Dashboard',
@@ -46,11 +46,6 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
             <h1 className="paywise-topbar__title text-base lg:text-lg font-semibold text-white tracking-tight min-w-0">
               {getTabTitle(currentTab)}
             </h1>
-            <span className="paywise-topbar__date inline-flex shrink-0">
-              <Badge variant="primary" size="xs">
-                Oct 2026
-              </Badge>
-            </span>
           </div>
           <p className="paywise-topbar__subtitle text-[11px] text-slate-400">PayWise - Payroll and employee operations</p>
         </div>
@@ -68,38 +63,32 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction }) {
           />
         </div>
 
-        {/* Pay Period Dropdown Selector */}
-        <div className="paywise-topbar__period hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg shrink-0 bg-slate-800/70 border border-slate-700/80 text-xs font-medium text-slate-300">
-          <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Pay Period: <strong>01 Oct - 31 Oct 2026</strong></span>
-        </div>
-
         {/* Notifications */}
         <button
           className="paywise-topbar__notification relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors shrink-0"
           title="System Notifications"
+          aria-label="System notifications"
         >
           <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 ring-2 ring-slate-900" />
         </button>
 
         {/* Primary CTA: Process Payroll */}
-        <button
+        {identity?.can_manage && <button
           onClick={onQuickAction}
           aria-label="Quick run payroll" title="Quick run payroll" className="paywise-topbar__action hidden sm:flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/30 transition-all active:scale-[0.98]"
         >
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
           <span>Quick Run Payroll</span>
-        </button>
+        </button>}
 
         {/* Profile Card */}
         <div className="paywise-topbar__profile flex items-center gap-2 pl-2 border-l border-slate-800 shrink-0">
           <div className="paywise-avatar w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold ring-2 ring-slate-800">
-            HR
+            {initials}
           </div>
           <div className="hidden lg:block text-left">
-            <p className="text-xs font-semibold text-slate-200 leading-tight">Palak S.</p>
-            <p className="text-[10px] text-indigo-400 font-medium">HR Administrator</p>
+            <p className="max-w-32 truncate text-xs font-semibold text-slate-200 leading-tight">{name}</p>
+            <p className="text-[10px] text-indigo-400 font-medium">{role}</p>
           </div>
         </div>
       </div>

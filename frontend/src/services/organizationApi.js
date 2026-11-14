@@ -1,4 +1,6 @@
 import api from './api';
+import { createSalaryComponentService } from './salaryComponentService';
+import { createSalaryHistoryService } from './salaryHistoryService';
 
 function createResourceService(resourcePath) {
   const collectionPath = `/${resourcePath}/`;
@@ -16,7 +18,18 @@ function createResourceService(resourcePath) {
 }
 
 // Paths and CRUD methods correspond to the verified DRF ModelViewSet routes.
-// Department and designation list methods are used only as form lookups. Employee listing is not wired until the name mapping contract is confirmed; mutations remain unconnected.
-export const employeeService = createResourceService('employees');
+export const employeeService = {
+  ...createResourceService('employees'),
+  me: () => api.get('/employees/me/').then((response) => response.data),
+};
 export const departmentService = createResourceService('departments');
 export const designationService = createResourceService('designations');
+export const salaryComponentService = createSalaryComponentService(api);
+export const salaryHistoryService = createSalaryHistoryService(api);
+export const appraisalService = {
+  list: () => api.get('/appraisals/').then((response) => response.data),
+  create: (payload) => api.post('/appraisals/', payload).then((response) => response.data),
+  update: (id, payload) => api.patch(`/appraisals/${encodeURIComponent(id)}/`, payload).then((response) => response.data),
+  decide: (id, payload) => api.post(`/appraisals/${encodeURIComponent(id)}/decision/`, payload).then((response) => response.data),
+  currentSalary: (employee, asOf) => api.get('/appraisals/current-salary/', { params: { employee, as_of: asOf } }).then((response) => response.data),
+};

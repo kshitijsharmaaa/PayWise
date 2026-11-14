@@ -109,6 +109,13 @@ def process_payroll(record_id, actor):
     if record.status != PayrollRecord.Status.DRAFT:
         raise PayrollWorkflowError('Only draft payroll records may be processed.')
 
+    # Approved appraisal rates apply only from their effective date and only to
+    # draft payroll periods. Finalized payroll records retain their salary snapshot.
+    from appraisals.services import payroll_salary_as_of
+    effective_salary = payroll_salary_as_of(record.employee, record.period.start_date)
+    if effective_salary is not None:
+        record.basic_salary = effective_salary
+
     allowances = _component_total(record, SalaryComponent.ComponentType.ALLOWANCE)
     component_deductions = _component_total(record, SalaryComponent.ComponentType.DEDUCTION)
     adjustments = list(
@@ -139,7 +146,7 @@ def process_payroll(record_id, actor):
     record.processed_by = actor
     record.processed_at = timezone.now()
     record.save(update_fields=[
-        'total_allowances', 'total_bonuses', 'gross_salary', 'total_deductions',
+        'basic_salary', 'total_allowances', 'total_bonuses', 'gross_salary', 'total_deductions',
         'net_salary', 'status', 'processed_by', 'processed_at', 'updated_at',
     ])
     return record

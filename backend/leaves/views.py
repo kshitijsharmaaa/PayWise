@@ -3,12 +3,15 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
+from django.db.models import Q
+from django.db import transaction
+from django.utils.dateparse import parse_date
 
 from employees.models import Employee
 from .models import LeaveRequest
 from .permissions import LeaveRequestPermission, is_staff_user
 from .serializers import LeaveRequestSerializer
-from .services import LeaveReviewError, review_leave_request
+from .services import LeaveReviewError, ensure_no_leave_overlap, review_leave_request
 
 
 class LeaveRequestViewSet(ModelViewSet):
@@ -19,26 +22,78 @@ class LeaveRequestViewSet(ModelViewSet):
         queryset = LeaveRequest.objects.select_related(
             'employee',
             'employee__user',
+            'employee__department',
+            'employee__designation',
             'reviewer',
         )
-        if is_staff_user(self.request.user):
-            return queryset
-        return queryset.filter(employee__user_id=self.request.user.pk)
+        if not is_staff_user(self.request.user):
+            queryset = queryset.filter(employee__user_id=self.request.user.pk)
+        params = self.request.query_params
+        search = params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(employee__employee_id__icontains=search)
+                | Q(employee__user__first_name__icontains=search)
+                | Q(employee__user__last_name__icontains=search)
+            )
+        for param, field in [('status', 'status'), ('leave_type', 'leave_type')]:
+            value = params.get(param)
+            if value:
+                queryset = queryset.filter(**{field: value})
+        start = params.get('start_date')
+        end = params.get('end_date')
+        if start:
+            parsed_start = parse_date(start)
+            if parsed_start is None:
+                raise ValidationError({'start_date': 'Enter a valid date in YYYY-MM-DD format.'})
+            queryset = queryset.filter(end_date__gte=parsed_start)
+        if end:
+            parsed_end = parse_date(end)
+            if parsed_end is None:
+                raise ValidationError({'end_date': 'Enter a valid date in YYYY-MM-DD format.'})
+            queryset = queryset.filter(start_date__lte=parsed_end)
+        if start and end and parsed_end < parsed_start:
+            raise ValidationError({'end_date': 'End filter date cannot precede start filter date.'})
+        return queryset
 
     def perform_create(self, serializer):
         try:
             employee = self.request.user.employee_profile
         except Employee.DoesNotExist as exc:
             raise PermissionDenied('An employee profile is required to submit leave.') from exc
-        serializer.save(employee=employee)
+        with transaction.atomic():
+            Employee.objects.select_for_update().get(pk=employee.pk)
+            try:
+                ensure_no_leave_overlap(employee, serializer.validated_data['start_date'], serializer.validated_data['end_date'])
+            except ValueError as exc:
+                raise ValidationError({'end_date': str(exc)}) from exc
+            serializer.save(employee=employee)
+
+    def perform_update(self, serializer):
+        employee = serializer.instance.employee
+        start_date = serializer.validated_data.get('start_date', serializer.instance.start_date)
+        end_date = serializer.validated_data.get('end_date', serializer.instance.end_date)
+        with transaction.atomic():
+            Employee.objects.select_for_update().get(pk=employee.pk)
+            try:
+                ensure_no_leave_overlap(employee, start_date, end_date, exclude_id=serializer.instance.pk)
+            except ValueError as exc:
+                raise ValidationError({'end_date': str(exc)}) from exc
+            serializer.save()
 
     def _review(self, request, decision):
         leave_request = self.get_object()
+        remarks = request.data.get('remarks', '')
+        if not isinstance(remarks, str):
+            raise ValidationError({'remarks': 'Remarks must be text.'})
+        if len(remarks) > 2000:
+            raise ValidationError({'remarks': 'Remarks cannot exceed 2000 characters.'})
         try:
             leave_request = review_leave_request(
                 leave_request.pk,
                 request.user,
                 decision,
+                remarks,
             )
         except LeaveRequest.DoesNotExist as exc:
             raise NotFound() from exc

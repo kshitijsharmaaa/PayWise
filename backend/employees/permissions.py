@@ -26,7 +26,7 @@ class EmployeeRecordPermission(BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
-        return is_hr_or_admin(request.user) or view.action == 'retrieve'
+        return is_hr_or_admin(request.user) or view.action in {'retrieve', 'me'}
 
     def has_object_permission(self, request, view, obj):
         if is_hr_or_admin(request.user):

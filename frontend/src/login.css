@@ -135,8 +135,20 @@
 .pw-input-wrap > span { color: #9a8570; font-size: 18px; }
 .pw-input-wrap input { width: 100%; min-width: 0; height: 44px; padding: 0; border: 0 !important; border-radius: 0; outline: none; color: var(--login-ink) !important; background: transparent !important; box-shadow: none !important; font-size: 12px; }
 .pw-input-wrap input::placeholder { color: #a29a8e !important; }
+.pw-field-error { margin-top: 7px; color: #8e4034; font-size: 11px; line-height: 1.45; }
 .pw-password-toggle { border: 0; color: var(--login-terracotta); background: transparent; font-size: 10px; font-weight: 750; cursor: pointer; }
 .pw-login-error { padding: 10px 12px; border: 1px solid #e7c9be; border-radius: 8px; color: #8e4034; background: #fbefeb; font-size: 12px; line-height: 1.5; }
+.pw-login-info { padding: 11px 12px; border: 1px solid #d9e1cf; border-radius: 8px; color: #526145; background: #f3f6ef; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.pw-login-setup-note { margin-top: 8px; color: #76664f; font-size: 11px; }
+.pw-text-link { width: fit-content; padding: 0; border: 0; color: var(--login-terracotta); background: transparent; font-size: 11px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pw-text-link:hover { color: #814536; }
+.pw-forgot-link { justify-self: end; margin-top: -9px; }
+.pw-back-to-login { justify-self: center; }
+.pw-reset-page { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+.pw-reset-panel { width: min(100%, 430px); }
+.pw-reset-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 750; letter-spacing: -.06em; text-decoration: none; }
+.pw-reset-brand > span:last-child > span { color: var(--login-terracotta); }
+.pw-reset-return { text-decoration: none; }
 .pw-signin-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 49px; margin-top: 2px; padding: 0 17px; border: 1px solid #8e4d3f; border-radius: 10px; color: #fffaf5; background: var(--login-terracotta); box-shadow: 0 8px 18px rgb(154 85 69 / 18%); font-size: 12px; font-weight: 750; cursor: pointer; transition: transform .2s, background .2s, box-shadow .2s; }
 .pw-signin-button:hover:not(:disabled) { transform: translateY(-2px); background: #814536; box-shadow: 0 12px 24px rgb(154 85 69 / 24%); }
 .pw-signin-button:active:not(:disabled) { transform: translateY(0); }

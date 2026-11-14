@@ -1,41 +1,41 @@
 ﻿import React, { useState } from 'react';
 import Login from './components/Login';
+import { useEffect } from 'react';
+import ResetPassword from './components/ResetPassword';
 import Sidebar from './components/layout/Sidebar';
 import TopNavbar from './components/layout/TopNavbar';
-import StatCard from './components/dashboard/StatCard';
-import PayrollSummaryChart from './components/dashboard/PayrollSummaryChart';
-import DepartmentBreakdownChart from './components/dashboard/DepartmentBreakdownChart';
-import RecentPayrollTable from './components/dashboard/RecentPayrollTable';
+import RecentPayrollTable from './components/dashboard/RecentPayrollTableApi';
+import ReportsDashboard from './components/dashboard/ReportsDashboard';
 import QuickActions from './components/dashboard/QuickActions';
 import Modal from './components/common/Modal';
-import Badge from './components/common/Badge';
-import EmployeeManagement from './components/dashboard/EmployeeManagement';
+import EmployeeManagement from './components/dashboard/EmployeeManagementApi';
+import AppraisalManagement from './components/dashboard/AppraisalManagement';
+import SalaryComponentManagement from './components/dashboard/SalaryComponentManagement';
+import SalaryHistoryManagement from './components/dashboard/SalaryHistoryManagement';
 
-import AttendanceManagement from './components/dashboard/AttendanceManagement';
+import AttendanceManagement from './components/dashboard/AttendanceManagementApi';
 import LeaveManagement from './components/dashboard/LeaveManagement';
-import attendanceMockData from './data/attendanceMockData';
-import leaveMockData from './data/leaveMockData';
-import PayrollManagement from './components/dashboard/PayrollManagement';
-import Payslips from './components/dashboard/Payslips';
-import payrollMockData from './data/payrollMockData';
-import ReportsAnalytics from './components/dashboard/ReportsAnalytics';
-import { payrollTrendMockData, attendanceTrendMockData } from './data/reportsMockData';
+import PayrollManagement from './components/dashboard/PayrollManagementApi';
+import Payslips from './components/dashboard/PayslipsApi';
+import ReportsAnalytics from './components/dashboard/ReportsAnalyticsApi';
+import { departmentService, employeeService } from './services/organizationApi';
+import { reportService } from './services/reportApi';
 
 import {
-  DollarSign,
-  Users,
-  Briefcase,
-  AlertCircle,
-  FileCheck2,
-  CalendarCheck,
-  Receipt,
   Download,
-  Info,
   CheckCircle,
   Coins
 } from 'lucide-react';
 
 export default function App() {
+  if (['/reset-password', '/reset-password/'].includes(window.location.pathname)) {
+    return <ResetPassword />;
+  }
+
+  return <PayWiseApp />;
+}
+
+function PayWiseApp() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     () => Boolean(localStorage.getItem('paywise_access_token'))
   );
@@ -48,15 +48,51 @@ export default function App() {
 
 
   const [currentTab, setCurrentTab] = useState('dashboard');
-  const [employees, setEmployees] = useState([]);
-  const [attendanceRecords] = useState(attendanceMockData);
-  const [leaveRequests, setLeaveRequests] = useState(leaveMockData);
-  const [payrollPeriod, setPayrollPeriod] = useState('2026-10');
-  const [payrollDemoRuns, setPayrollDemoRuns] = useState({});
+  const [identity, setIdentity] = useState(null);
+  const [departmentName, setDepartmentName] = useState('');
+  const [sidebarReport, setSidebarReport] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [isRunPayrollOpen, setIsRunPayrollOpen] = useState(false);
   const [isPayrollSuccess, setIsPayrollSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const currentIdentity = await employeeService.me();
+        if (!active) return;
+        setIdentity(currentIdentity);
+        setProfileError('');
+        if (currentIdentity.profile?.department) {
+          try {
+            const department = await departmentService.retrieve(currentIdentity.profile.department);
+            if (active) setDepartmentName(department.name);
+          } catch {
+            if (active) setDepartmentName('');
+          }
+        }
+        if (currentIdentity.can_manage) {
+          try {
+            const report = await reportService.overview({ leave_status: 'pending' });
+            if (active) setSidebarReport(report);
+          } catch {
+            if (active) setSidebarReport(null);
+          }
+        } else if (active) {
+          setSidebarReport(null);
+        }
+      } catch {
+        if (active) setProfileError('The signed-in profile could not be loaded.');
+      } finally {
+        if (active) setProfileLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [isAuthenticated]);
 
   // Trigger quick run payroll simulation
   const handleProcessPayroll = () => {
@@ -79,6 +115,11 @@ export default function App() {
         setCurrentTab={setCurrentTab}
         isMobileOpen={isMobileMenuOpen}
         setIsMobileOpen={setIsMobileMenuOpen}
+        identity={identity}
+        departmentName={departmentName}
+        report={sidebarReport}
+        profileLoading={profileLoading}
+        profileError={profileError}
       />
 
       {/* Main Content Area */}
@@ -87,19 +128,22 @@ export default function App() {
         <TopNavbar
           onMenuClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           currentTab={currentTab}
-          onQuickAction={() => setIsRunPayrollOpen(true)}
+          identity={identity}
+          profileLoading={profileLoading}
+          profileError={profileError}
+          onQuickAction={() => setCurrentTab('payroll')}
         />
         {/* Main View Router / Switcher */}
         <main className="paywise-page flex-1 p-4 lg:p-8 space-y-6">
           {currentTab === 'dashboard' && (
             <section className="paywise-hero relative flex items-center justify-between gap-6">
               <div className="paywise-hero-copy relative z-10">
-                <p className="paywise-eyebrow">Payroll overview <span aria-hidden="true">/</span> October 2026</p>
-                <h2 className="mt-2 text-3xl sm:text-[2.15rem] font-semibold tracking-tight text-slate-900">Welcome back, Palak</h2>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">Here is a snapshot of your team and payroll for October.</p>
+                <p className="paywise-eyebrow">Workforce overview <span aria-hidden="true">/</span> Live reports</p>
+                <h2 className="mt-2 text-3xl sm:text-[2.15rem] font-semibold tracking-tight text-slate-900">Workforce and payroll overview</h2>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">Current summaries from the records available to your account.</p>
                 <div className="paywise-hero-meta mt-5 flex flex-wrap items-center gap-2 text-xs font-medium">
                   <span className="paywise-period-pill"><span className="paywise-period-dot" aria-hidden="true"></span>Monthly payroll cycle</span>
-                  <span className="paywise-demo-pill">Standalone workspace - Sample data</span>
+                  <span className="paywise-demo-pill">Live backend data</span>
                 </div>
               </div>
               <div className="paywise-hero-art" aria-hidden="true">
@@ -118,79 +162,35 @@ export default function App() {
           )}
           {currentTab === 'dashboard' ? (
             <>
-              {/* Executive Metrics Overview */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <StatCard
-                  title="Total Payroll (Oct 2026)"
-                  value="$102,450"
-                  subvalue="128 active payroll recipients"
-                  trend="up"
-                  trendLabel="+5.8%"
-                  icon={DollarSign}
-                  colorScheme="indigo"
-                />
-                <StatCard
-                  title="Total Employees"
-                  value="128"
-                  subvalue="4 newly onboarded this cycle"
-                  trend="up"
-                  trendLabel="+3.2%"
-                  icon={Users}
-                  colorScheme="cyan"
-                />
-                <StatCard
-                  title="Attendance"
-                  value="96.8%"
-                  subvalue="On time this month"
-                  trend="neutral"
-                  trendLabel="Stable"
-                  icon={Briefcase}
-                  colorScheme="emerald"
-                />
-                <StatCard
-                  title="Pending Leave Requests"
-                  value="4"
-                  subvalue="Awaiting manager review"
-                  trend="down"
-                  trendLabel="-2 items"
-                  icon={AlertCircle}
-                  colorScheme="amber"
-                />
-              </div>
-
-              {/* Analytical Charts: Expenditures & Departments */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
-                  <PayrollSummaryChart />
-                </div>
-                <div className="lg:col-span-1">
-                  <DepartmentBreakdownChart />
-                </div>
-              </div>
+              <ReportsDashboard />
 
               {/* HR Quick Actions Bar */}
-              <QuickActions
-                onRunPayroll={() => setIsRunPayrollOpen(true)}
+              {identity?.can_manage && <QuickActions
+                onRunPayroll={() => setCurrentTab('payroll')}
                 onAddEmployee={() => setCurrentTab('employees')}
-              />
+              />}
 
               {/* Recent Disbursals Table */}
-              <RecentPayrollTable
-                onSelectEmployee={(emp) => setSelectedEmployee(emp)}
-              />
+              <RecentPayrollTable onViewPayroll={() => setCurrentTab('payroll')} />
             </>
           ) : currentTab === 'employees' ? (
-            <EmployeeManagement employees={employees} setEmployees={setEmployees} />
+            <EmployeeManagement />
+          ) : currentTab === 'appraisals' ? (
+            <AppraisalManagement />
+          ) : currentTab === 'salaries' ? (
+            <SalaryComponentManagement />
+          ) : currentTab === 'salary-history' ? (
+            <SalaryHistoryManagement identity={identity} />
           ) : currentTab === 'attendance' ? (
-            <AttendanceManagement records={attendanceRecords} />
+            <AttendanceManagement />
           ) : currentTab === 'leaves' ? (
-            <LeaveManagement requests={leaveRequests} setRequests={setLeaveRequests} />
+            <LeaveManagement />
           ) : currentTab === 'payroll' ? (
-            <PayrollManagement employees={employees} salaryRecords={payrollMockData} period={payrollPeriod} setPeriod={setPayrollPeriod} batch={payrollDemoRuns[payrollPeriod]} onCalculate={(period) => setPayrollDemoRuns((runs) => ({ ...runs, [period]: { calculated: true, processed: runs[period]?.processed || false } }))} onProcess={(period) => setPayrollDemoRuns((runs) => ({ ...runs, [period]: { calculated: true, processed: true } }))} />
+            <PayrollManagement />
           ) : currentTab === 'payslips' ? (
-            <Payslips employees={employees} salaryRecords={payrollMockData} period={payrollPeriod} setPeriod={setPayrollPeriod} />
+            <Payslips />
           ) : currentTab === 'reports' ? (
-            <ReportsAnalytics employees={employees} salaryRecords={payrollMockData} payrollTrendData={payrollTrendMockData} attendanceTrendData={attendanceTrendMockData} />
+            <ReportsAnalytics />
           ) : (
             /* Sub-Page Placeholders for planned features */
             <div className="p-10 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-4">

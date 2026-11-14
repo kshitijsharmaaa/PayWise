@@ -136,3 +136,58 @@ class AttendanceApiTests(TestCase):
         client.force_authenticate(self.employee_user)
         response = client.get(reverse('attendance-detail', args=[record.pk]))
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_staff_can_filter_attendance_and_receive_employee_display_fields(self):
+        matching = Attendance.objects.create(
+            employee=self.employee,
+            attendance_date=date(2025, 2, 12),
+            status=Attendance.Status.LATE,
+        )
+        Attendance.objects.create(
+            employee=self.other_employee,
+            attendance_date=date(2025, 2, 13),
+            status=Attendance.Status.PRESENT,
+        )
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        response = client.get(reverse('attendance-list'), {
+            'start_date': '2025-02-10',
+            'end_date': '2025-02-12',
+            'status': 'late',
+            'department': self.employee.department_id,
+            'search': self.employee.employee_id,
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['id'] for row in response.data], [matching.pk])
+        self.assertEqual(response.data[0]['employee_id'], self.employee.employee_id)
+        self.assertEqual(response.data[0]['department'], self.employee.department.name)
+
+    def test_employee_filters_remain_scoped_to_own_records(self):
+        own = Attendance.objects.create(
+            employee=self.employee,
+            attendance_date=date(2025, 2, 14),
+        )
+        Attendance.objects.create(
+            employee=self.other_employee,
+            attendance_date=date(2025, 2, 14),
+        )
+        client = APIClient()
+        client.force_authenticate(self.employee_user)
+        response = client.get(reverse('attendance-list'), {'start_date': '2025-02-14'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['id'] for row in response.data], [own.pk])
+
+    def test_invalid_attendance_filters_return_field_errors(self):
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        bad_date = client.get(reverse('attendance-list'), {'start_date': 'yesterday'})
+        bad_status = client.get(reverse('attendance-list'), {'status': 'on_leave'})
+        reversed_range = client.get(reverse('attendance-list'), {
+            'start_date': '2025-02-20', 'end_date': '2025-02-10',
+        })
+        self.assertEqual(bad_date.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('start_date', bad_date.data)
+        self.assertEqual(bad_status.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('status', bad_status.data)
+        self.assertEqual(reversed_range.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('end_date', reversed_range.data)

@@ -54,6 +54,13 @@ class PayrollAdjustmentSerializer(serializers.ModelSerializer):
 
 
 class PayrollRecordSerializer(ModelValidationMixin, serializers.ModelSerializer):
+    basic_salary = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=0,
+        required=False,
+    )
+
     class Meta:
         model = PayrollRecord
         fields = [
@@ -79,6 +86,20 @@ class PayrollRecordSerializer(ModelValidationMixin, serializers.ModelSerializer)
         )
         for field, value in attrs.items():
             setattr(instance, field, value)
+        if not self.instance and instance.employee_id and instance.period_id:
+            from appraisals.services import payroll_salary_as_of
+
+            effective_salary = payroll_salary_as_of(instance.employee, instance.period.start_date)
+            if effective_salary is not None:
+                submitted_salary = attrs.get('basic_salary')
+                if submitted_salary is not None and submitted_salary != effective_salary:
+                    raise serializers.ValidationError({
+                        'basic_salary': 'Basic salary must match the approved effective salary for this payroll period.'
+                    })
+                instance.basic_salary = effective_salary
+                attrs['basic_salary'] = effective_salary
+        if instance.basic_salary is None:
+            raise serializers.ValidationError({'basic_salary': 'Basic salary is required unless an approved effective salary exists.'})
         duplicates = PayrollRecord.objects.filter(
             employee=instance.employee,
             period=instance.period,

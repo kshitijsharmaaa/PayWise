@@ -44,6 +44,7 @@ class LeaveRequest(models.Model):
         blank=True,
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_remarks = models.TextField(blank=True)
 
     class Meta:
         ordering = ['-submitted_at']
