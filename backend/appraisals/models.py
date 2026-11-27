@@ -65,6 +65,7 @@ class SalaryHistory(models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='base_salary_history')
     base_salary = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
     effective_from = models.DateField()
+    is_assignment_revision = models.BooleanField(default=False)
     source_appraisal = models.OneToOneField(Appraisal, on_delete=models.PROTECT, related_name='salary_change', null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='recorded_salary_history')
     remarks = models.TextField(blank=True, default='')
@@ -74,7 +75,11 @@ class SalaryHistory(models.Model):
         ordering = ['employee__employee_id', 'effective_from']
         constraints = [
             models.UniqueConstraint(fields=['employee', 'effective_from'], name='salary_history_employee_effective_unique'),
-            models.UniqueConstraint(fields=['employee'], condition=Q(source_appraisal__isnull=True), name='salary_history_one_initial_per_employee'),
+            models.UniqueConstraint(fields=['employee'], condition=Q(source_appraisal__isnull=True, is_assignment_revision=False), name='salary_history_one_initial_per_employee'),
+            models.CheckConstraint(
+                condition=Q(is_assignment_revision=False) | Q(source_appraisal__isnull=True),
+                name='salary_history_assignment_without_appraisal',
+            ),
             models.CheckConstraint(condition=Q(base_salary__gte=0), name='salary_history_base_nonnegative'),
             models.CheckConstraint(
                 condition=(Q(source_appraisal__isnull=True, base_salary__gt=0) | Q(source_appraisal__isnull=False, base_salary__gte=0)),

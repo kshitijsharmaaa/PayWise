@@ -86,7 +86,14 @@ class AppraisalDecisionSerializer(serializers.Serializer):
     decision_remarks = serializers.CharField(required=False, allow_blank=True)
 
 
+class InitialSalaryComponentSerializer(serializers.Serializer):
+    component_type = serializers.ChoiceField(choices=['allowance', 'deduction'])
+    name = serializers.CharField(max_length=100)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
+
+
 class SalaryHistorySerializer(serializers.ModelSerializer):
+    components = InitialSalaryComponentSerializer(many=True, required=False, write_only=True)
     employee_id = serializers.CharField(source='employee.employee_id', read_only=True)
     employee_name = serializers.SerializerMethodField()
     department = serializers.CharField(source='employee.department.name', read_only=True, allow_null=True)
@@ -99,7 +106,7 @@ class SalaryHistorySerializer(serializers.ModelSerializer):
         fields = [
             'id', 'employee', 'employee_id', 'employee_name', 'department', 'base_salary',
             'previous_salary', 'entry_type', 'effective_from', 'source_appraisal',
-            'remarks', 'created_by', 'created_by_name', 'created_at',
+            'remarks', 'created_by', 'created_by_name', 'created_at', 'components', 'is_assignment_revision',
         ]
         read_only_fields = [
             'id', 'employee_id', 'employee_name', 'department', 'previous_salary',
@@ -116,7 +123,9 @@ class SalaryHistorySerializer(serializers.ModelSerializer):
         employee = attrs.get('employee')
         effective_from = attrs.get('effective_from')
         base_salary = attrs.get('base_salary')
-        if employee and SalaryHistory.objects.filter(employee=employee, source_appraisal__isnull=True).exists():
+        if attrs.get('is_assignment_revision'):
+            return attrs
+        if employee and SalaryHistory.objects.filter(employee=employee, source_appraisal__isnull=True, is_assignment_revision=False).exists():
             raise serializers.ValidationError({'employee': 'An initial salary has already been recorded for this employee.'})
         if employee and effective_from:
             earliest = SalaryHistory.objects.filter(employee=employee).order_by('effective_from', 'id').first()
@@ -133,10 +142,18 @@ class SalaryHistorySerializer(serializers.ModelSerializer):
         return f'{obj.employee.first_name} {obj.employee.last_name}'.strip()
 
     def get_entry_type(self, obj):
+        if obj.is_assignment_revision:
+            return 'assignment_revision'
         return 'appraisal_revision' if obj.source_appraisal_id else 'initial'
 
     def get_previous_salary(self, obj):
-        return str(obj.source_appraisal.current_salary) if obj.source_appraisal_id else None
+        if obj.source_appraisal_id:
+            return str(obj.source_appraisal.current_salary)
+        if obj.is_assignment_revision:
+            previous = SalaryHistory.objects.filter(employee_id=obj.employee_id, effective_from__lt=obj.effective_from)
+            value = previous.order_by('-effective_from').values_list('base_salary', flat=True).first()
+            return str(value) if value is not None else None
+        return None
 
     def get_created_by_name(self, obj):
         return obj.created_by.get_full_name().strip() or obj.created_by.get_username()
@@ -148,4 +165,6 @@ class SalaryHistorySerializer(serializers.ModelSerializer):
             base_salary=validated_data['base_salary'],
             effective_from=validated_data['effective_from'],
             remarks=validated_data.get('remarks', ''),
+            components=validated_data.get('components', ()),
+            is_assignment_revision=validated_data.get('is_assignment_revision', False),
         )

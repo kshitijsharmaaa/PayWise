@@ -166,7 +166,7 @@ def reports_overview(request):
 
     as_of = end or (selected_period.end_date if selected_period else None) or start or timezone.localdate()
     verified_salary_employee_ids = SalaryHistory.objects.filter(
-        source_appraisal__isnull=True,
+        source_appraisal__isnull=True, is_assignment_revision=False,
         employee_id__in=employee_ids,
     ).values('employee_id')
     latest_salary_rows = SalaryHistory.objects.filter(

@@ -316,12 +316,12 @@ select:focus, input:focus, textarea:focus { transition-duration: 180ms; }
   .paywise-topbar__title { flex: 1 1 180px; font-size: 1rem; }
   .paywise-topbar__date { margin-top: 1px; }
   .paywise-topbar__subtitle { max-width: 34rem; font-size: 10px; }
-  .paywise-topbar__actions { display: grid; grid-template-columns: minmax(0, 1fr) 38px 38px auto; gap: 8px; }
+  .paywise-topbar__actions { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); gap: 8px; }
   .paywise-topbar__search { display: block !important; grid-column: 1; width: auto; min-width: 0; }
   .paywise-topbar__notification { grid-column: 2; }
-  .paywise-topbar__action { display: inline-flex !important; grid-column: 3; width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .paywise-topbar__action { display: inline-flex !important; width: 38px; height: 38px; padding: 0; justify-content: center; }
   .paywise-topbar__action span { display: none; }
-  .paywise-topbar__profile { grid-column: 4; }
+  .paywise-topbar__profile { min-width: 0; }
 }
 @media print {
   .paywise-topbar { display: none !important; }

@@ -1,4 +1,20 @@
-﻿import api from './api';
+import api, { clearSession } from './api';
+
+function saveSession({ access, refresh }) {
+  clearSession();
+  localStorage.setItem('paywise_access_token', access);
+  if (refresh) localStorage.setItem('paywise_refresh_token', refresh);
+}
+
+export function requiresPasswordChange() {
+  try {
+    const token = localStorage.getItem('paywise_access_token');
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).must_change_password === true;
+  } catch {
+    return false;
+  }
+}
 
 export const authService = {
   async login(username, password) {
@@ -7,15 +23,13 @@ export const authService = {
       password,
     });
 
-    const { access, refresh } = response.data;
-
-    localStorage.setItem('paywise_access_token', access);
-
-    if (refresh) {
-      localStorage.setItem('paywise_refresh_token', refresh);
-    }
-
+    saveSession(response.data);
     return response.data;
+  },
+
+  async changePassword(form) {
+    const response = await api.post('/auth/change-password/', form);
+    saveSession(response.data);
   },
 
   async requestPasswordReset(email) {
@@ -33,8 +47,5 @@ export const authService = {
     return response.data;
   },
 
-  logout() {
-    localStorage.removeItem('paywise_access_token');
-    localStorage.removeItem('paywise_refresh_token');
-  },
+  logout: clearSession,
 };

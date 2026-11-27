@@ -54,7 +54,7 @@ function CameraAim() {
   return null;
 }
 
-function CharacterModel({ character, reducedMotion, onLoaded, onReady, onFailure }) {
+function CharacterModel({ character, reducedMotion, onReady, onFailure }) {
   const root = useRef(null);
   const gltf = useGLTF(character.src);
   const modelScene = useMemo(() => {
@@ -69,7 +69,6 @@ function CharacterModel({ character, reducedMotion, onLoaded, onReady, onFailure
   }, [gltf.scene]);
   const { actions } = useAnimations(gltf.animations, root);
   const walkClip = gltf.animations.find((clip) => /walk/i.test(clip.name));
-  const walkAction = walkClip ? actions[walkClip.name] : null;
   const modelFit = useMemo(() => {
     const bounds = new Box3().setFromObject(modelScene);
     const height = bounds.max.y - bounds.min.y;
@@ -79,26 +78,20 @@ function CharacterModel({ character, reducedMotion, onLoaded, onReady, onFailure
   const { camera, size } = useThree();
 
   useEffect(() => {
-    onLoaded({
-      id: character.id,
-      walkFound: Boolean(walkClip),
-    });
-  }, [character.id, character.src, modelScene, onLoaded, walkClip]);
-
-  useEffect(() => {
+    const walkAction = walkClip && actions[walkClip.name];
     if (!walkAction) {
-      onFailure(new Error(`${character.src} has no animation clip named "walk"`));
+      onFailure(character.id);
       return undefined;
     }
 
     walkAction.reset();
     walkAction.setLoop(LoopRepeat, Infinity);
-    walkAction.paused = reducedMotion;
+    walkAction.setEffectiveTimeScale(reducedMotion ? 0 : 1);
     walkAction.play();
-    onReady();
+    onReady(character.id);
 
     return () => walkAction.stop();
-  }, [character.src, onFailure, onReady, reducedMotion, walkAction]);
+  }, [actions, character.id, onFailure, onReady, reducedMotion, walkClip]);
 
   useFrame(({ clock }) => {
     if (!root.current) return;
@@ -121,7 +114,7 @@ function CharacterModel({ character, reducedMotion, onLoaded, onReady, onFailure
     root.current.position.set(x, 0, character.lane);
   });
 
-  if (!walkAction) return null;
+  if (!walkClip) return null;
 
   const yaw = character.direction === 'right' ? Math.PI / 2 : -Math.PI / 2;
 
@@ -162,20 +155,15 @@ export default function LoginCharacterScene({ onFallbackChange }) {
   const [renderer, setRenderer] = useState(null);
   const reducedMotion = useReducedMotion();
 
-  const markLoaded = useCallback(({ id, walkFound }) => {
-    setStatus((current) => ({
-      ...current,
-      [id]: { ...current[id], glb: walkFound ? 'loaded' : 'failed' },
-    }));
+  const markReady = useCallback((id) => {
+    setStatus((current) => current[id].ready ? current : {
+      ...current, [id]: { glb: 'loaded', ready: true },
+    });
   }, []);
-  const markReady = useCallback((id) => () => {
-    setStatus((current) => ({ ...current, [id]: { ...current[id], ready: true } }));
-  }, []);
-  const markFailed = useCallback((id) => () => {
-    setStatus((current) => ({
-      ...current,
-      [id]: { ...current[id], glb: current[id].glb === 'loaded' ? 'loaded' : 'failed', ready: false },
-    }));
+  const markFailed = useCallback((id) => {
+    setStatus((current) => current[id].glb === 'failed' ? current : {
+      ...current, [id]: { glb: 'failed', ready: false },
+    });
   }, []);
   const markWebGLUnavailable = useCallback(() => setWebglAvailable(false), []);
   const handleCreated = useCallback(({ gl }) => setRenderer(gl), []);
@@ -213,9 +201,9 @@ export default function LoginCharacterScene({ onFallbackChange }) {
             className="pw-login-character-canvas"
             aria-hidden="true"
             camera={{ position: [0, 2.1, 9], fov: 25, near: 0.1, far: 40 }}
-            dpr={[1, 1.5]}
+            dpr={1}
             frameloop={reducedMotion ? 'demand' : 'always'}
-            gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+            gl={{ alpha: true, antialias: true, powerPreference: 'default' }}
             shadows
             onCreated={handleCreated}
           >
@@ -227,8 +215,8 @@ export default function LoginCharacterScene({ onFallbackChange }) {
               position={[-3.5, 7, 5]}
               intensity={2.2}
               color="#fff2dd"
-              shadow-mapSize-width={768}
-              shadow-mapSize-height={768}
+              shadow-mapSize-width={512}
+              shadow-mapSize-height={512}
               shadow-camera-left={-7}
               shadow-camera-right={7}
               shadow-camera-top={5}
@@ -241,14 +229,13 @@ export default function LoginCharacterScene({ onFallbackChange }) {
               <shadowMaterial transparent opacity={0.16} />
             </mesh>
             {characters.map((character) => (
-              <CharacterLoadBoundary key={character.id} onFailure={markFailed(character.id)}>
+              <CharacterLoadBoundary key={character.id} onFailure={() => markFailed(character.id)}>
                 <Suspense fallback={null}>
                   <CharacterModel
                     character={character}
                     reducedMotion={reducedMotion}
-                    onLoaded={markLoaded}
-                    onReady={markReady(character.id)}
-                    onFailure={markFailed(character.id)}
+                    onReady={markReady}
+                    onFailure={markFailed}
                   />
                 </Suspense>
               </CharacterLoadBoundary>
