@@ -233,6 +233,53 @@ class AppraisalWorkflowTests(TestCase):
         self.assertEqual(history.last().source_appraisal_id, appraisal['id'])
         self.assertEqual(history.last().remarks, 'Approved.')
 
+    def test_initial_salary_package_rolls_back_and_feeds_salary_history(self):
+        from salary_components.models import SalaryComponent
+
+        url = reverse('salary-history-list')
+        values = {'employee': self.employee.pk, 'base_salary': '40000.00', 'effective_from': '2026-01-01'}
+        allowance = {'component_type': 'allowance', 'name': 'Travel', 'amount': '1000.00'}
+        deduction = {'component_type': 'deduction', 'name': 'Contribution', 'amount': '50000.00'}
+        invalid = self.client.post(url, {
+            **values, 'components': [allowance, deduction],
+        }, format='json')
+        self.assertEqual(invalid.status_code, 400, invalid.data)
+        self.assertFalse(SalaryHistory.objects.filter(employee=self.employee).exists())
+        self.assertFalse(SalaryComponent.objects.filter(employee=self.employee).exists())
+        deduction['amount'] = '500.00'
+        valid = self.client.post(url, {
+            **values, 'components': [allowance, deduction],
+        }, format='json')
+        self.assertEqual(valid.status_code, 201, valid.data)
+        self.assertEqual(SalaryComponent.objects.filter(employee=self.employee).count(), 2)
+        self.assertEqual(current_salary_as_of(self.employee, '2026-01-01'), Decimal('40000.00'))
+
+    def test_salary_assignment_revision_preserves_appraisal_and_component_history(self):
+        from salary_components.models import SalaryComponent
+
+        url = reverse('salary-history-list')
+        base = {'employee': self.employee.pk, 'base_salary': '40000.00', 'effective_from': '2026-01-01'}
+        allowance = {'component_type': 'allowance', 'name': 'Travel', 'amount': '1000.00'}
+        original = self.client.post(url, {**base, 'components': [allowance]}, format='json')
+        self.assertEqual(original.status_code, 201, original.data)
+        appraisal = self.create_appraisal()
+        approved = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
+            'decision': 'approved', 'decision_remarks': 'Approved.',
+        }, format='json')
+        self.assertEqual(approved.status_code, 200, approved.data)
+        revision = self.client.post(url, {
+            **base, 'effective_from': '2026-05-01', 'base_salary': '46000.00',
+            'is_assignment_revision': True, 'components': [{**allowance, 'amount': '1200.00'}],
+        }, format='json')
+        self.assertEqual(revision.status_code, 201, revision.data)
+        self.assertEqual(revision.data['entry_type'], 'assignment_revision')
+        self.assertEqual(revision.data['previous_salary'], '44000.00')
+        self.assertEqual(current_salary_as_of(self.employee, '2026-04-30'), Decimal('44000.00'))
+        self.assertEqual(current_salary_as_of(self.employee, '2026-05-01'), Decimal('46000.00'))
+        rows = list(SalaryComponent.objects.filter(employee=self.employee).order_by('effective_start_date'))
+        self.assertEqual(rows[0].effective_end_date.isoformat(), '2026-04-30')
+        self.assertEqual(rows[1].amount, Decimal('1200.00'))
+
     def test_initial_salary_validation_duplicate_and_date_conflicts(self):
         url = reverse('salary-history-list')
         base = {'employee': self.employee.pk, 'base_salary': '40000.00', 'effective_from': '2026-01-01'}

@@ -1,6 +1,7 @@
 import secrets
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
@@ -10,8 +11,17 @@ from .models import Department, Designation, Employee
 class DepartmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Department
-        fields = ['id', 'name', 'description', 'created_at']
+        fields = ['id', 'name', 'description', 'parent', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+    def validate_parent(self, parent):
+        if parent is None:
+            return None
+        if parent.parent_id:
+            raise serializers.ValidationError('Select a top-level department.')
+        if self.instance and (parent.pk == self.instance.pk or self.instance.subdepartments.exists()):
+            raise serializers.ValidationError('This department cannot be moved under the selected parent.')
+        return parent
 
 
 class DesignationSerializer(serializers.ModelSerializer):
@@ -29,6 +39,8 @@ class DesignationSerializer(serializers.ModelSerializer):
 
 class EmployeeSerializer(serializers.ModelSerializer):
     employee_id = serializers.CharField(read_only=True)
+    initial_password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+    confirm_initial_password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
     first_name = serializers.CharField(max_length=150, required=True, allow_blank=False)
     last_name = serializers.CharField(max_length=150, required=True, allow_blank=False)
     email = serializers.EmailField(max_length=254, required=True, allow_blank=False)
@@ -41,6 +53,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'employee_id',
+            'initial_password',
+            'confirm_initial_password',
             'first_name',
             'last_name',
             'email',
@@ -73,6 +87,23 @@ class EmployeeSerializer(serializers.ModelSerializer):
         return email
 
     def validate(self, attrs):
+        initial = attrs.get('initial_password')
+        confirmation = attrs.get('confirm_initial_password')
+        if initial is not None or confirmation is not None:
+            if self.instance is not None:
+                raise serializers.ValidationError({'initial_password': 'Set initial passwords when creating an account.'})
+            if initial != confirmation:
+                raise serializers.ValidationError({'confirm_initial_password': 'The passwords do not match.'})
+            candidate = get_user_model()(
+                email=attrs.get('email', ''),
+                first_name=attrs.get('first_name', ''),
+                last_name=attrs.get('last_name', ''),
+            )
+            try:
+                password_validation.validate_password(initial, user=candidate)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({'initial_password': exc.messages}) from exc
+
         required_values = {
             'first_name': attrs.get('first_name', getattr(self.instance, 'first_name', '')),
             'last_name': attrs.get('last_name', getattr(self.instance, 'last_name', '')),
@@ -129,6 +160,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
         )
 
     def create(self, validated_data):
+        initial_password = validated_data.pop('initial_password', None)
+        validated_data.pop('confirm_initial_password', None)
         first_name = validated_data['first_name']
         last_name = validated_data['last_name']
         email = validated_data['email']
@@ -151,6 +184,10 @@ class EmployeeSerializer(serializers.ModelSerializer):
             user.last_name = last_name
             user.email = email
             user.save(update_fields=['first_name', 'last_name', 'email'])
+            if initial_password is not None:
+                user.set_password(initial_password)
+                user.save(update_fields=['password'])
+                validated_data['must_change_password'] = True
             try:
                 return Employee.objects.create(user=user, **validated_data)
             except IntegrityError as error:

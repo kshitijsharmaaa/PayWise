@@ -47,7 +47,7 @@ class EmployeeSerializerDefinitionTests(SimpleTestCase):
                 'id', 'employee_id', 'first_name', 'last_name', 'email', 'department', 'designation', 'phone',
                 'hire_date', 'date_of_birth', 'gender', 'address', 'marital_status',
                 'family_relationship', 'family_member_name', 'family_contact_number', 'employment_status',
-                'created_at', 'updated_at',
+                'created_at', 'updated_at', 'initial_password', 'confirm_initial_password',
             },
         )
         self.assertTrue(serializer.fields['created_at'].read_only)
@@ -124,6 +124,44 @@ class EmployeeRecordAccessTests(TestCase):
         )
         cls.department = department
         cls.designation = designation
+
+    def test_hr_initial_password_requires_change_and_revokes_old_tokens(self):
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        initial_password = '  Setup-credential-47!  '
+        created = client.post(reverse('employee-list'), {
+            'first_name': 'New', 'last_name': 'Worker', 'email': 'worker@example.test',
+            'department': self.department.pk, 'designation': self.employee.designation_id,
+            'hire_date': '2025-01-01', 'date_of_birth': '1990-01-01', 'address': 'Test address',
+            'initial_password': initial_password, 'confirm_initial_password': initial_password,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertNotIn('initial_password', created.data)
+
+        client.force_authenticate(None)
+        login = client.post(reverse('token_obtain_pair'), {
+            'username': 'WORKER@example.test', 'password': initial_password,
+        }, format='json')
+        self.assertEqual(login.status_code, 200, login.data)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        me_url = reverse('employee-me')
+        denied = client.get(me_url)
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.data['code'], 'password_change_required')
+
+        new_password = 'Replaced-passphrase-459!'
+        changed = client.post(reverse('password_change'), {
+            'current_password': initial_password,
+            'new_password': new_password,
+            'confirm_password': new_password,
+        }, format='json')
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual(client.get(me_url).status_code, 401)
+        expired = client.post(reverse('token_refresh'), {'refresh': login.data['refresh']}, format='json')
+        self.assertEqual(expired.status_code, 401)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {changed.data['access']}")
+        self.assertEqual(client.get(me_url).status_code, 200)
+        self.assertEqual(client.get(reverse('employee-list')).status_code, 403)
 
     def test_employee_cannot_list_employee_records(self):
         client = APIClient()

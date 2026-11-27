@@ -15,6 +15,7 @@ const refreshKey = 'paywise_refresh_token';
 const publicEndpoints = new Set(['/token/', '/token/refresh/', '/password-reset/', '/password-reset/confirm/']);
 let pendingRefresh;
 
+export const passwordChangeRequiredEvent = 'paywise-password-change-required';
 export const sessionExpiredEvent = 'paywise-session-expired';
 
 export function clearSession() {
@@ -33,6 +34,9 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(undefined, async (error) => {
   const config = error.config;
+  if (error.response?.status === 403 && error.response.data?.code === 'password_change_required') {
+    window.dispatchEvent(new Event(passwordChangeRequiredEvent));
+  }
   if (error.response?.status !== 401 || !config || publicEndpoints.has(config.url)) throw error;
 
   const refresh = localStorage.getItem(refreshKey);

@@ -7,6 +7,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.db import transaction
+from employees.password_policy import permit_employee_password_change
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import serializers, status
@@ -87,6 +89,7 @@ class PasswordResetConfirmView(APIView):
 
     invalid_token_message = 'This password reset link is invalid or has expired. Request a new link.'
 
+    @transaction.atomic
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -101,7 +104,7 @@ class PasswordResetConfirmView(APIView):
         user_model = get_user_model()
         try:
             uid = force_str(urlsafe_base64_decode(data['uid']))
-            user = user_model._default_manager.get(pk=uid, is_active=True)
+            user = user_model._default_manager.select_for_update().get(pk=uid, is_active=True)
         except (TypeError, ValueError, OverflowError, user_model.DoesNotExist):
             user = None
 
@@ -119,6 +122,7 @@ class PasswordResetConfirmView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user.set_password(data['new_password'])
-        user.save(update_fields=['password'])
+        with permit_employee_password_change(user.pk):
+            user.set_password(data['new_password'])
+            user.save(update_fields=['password'])
         return Response({'detail': 'Your password has been reset.'}, status=status.HTTP_200_OK)

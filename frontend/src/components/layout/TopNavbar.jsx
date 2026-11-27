@@ -4,10 +4,11 @@ import {
   Search,
   Bell,
   LogOut,
+  KeyRound,
   Plus
 } from 'lucide-react';
 
-export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError, onLogout }) {
+export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError, onLogout, onChangePassword }) {
   const profile = identity?.profile;
   const user = identity?.user || {};
   const name = [profile?.first_name || user.first_name, profile?.last_name || user.last_name].filter(Boolean).join(' ').trim()
@@ -84,6 +85,10 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, iden
           <span>Quick Run Payroll</span>
         </button>}
 
+        {identity && <button onClick={onChangePassword} aria-label="Change password" title="Change password"
+          className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <KeyRound className="h-4 w-4" />
+        </button>}
         <button onClick={onLogout} aria-label="Sign out" title="Sign out"
           className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white">
           <LogOut className="h-4 w-4" />

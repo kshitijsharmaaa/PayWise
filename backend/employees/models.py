@@ -30,6 +30,9 @@ phone_validator = RegexValidator(
 
 
 class Department(models.Model):
+    parent = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True, related_name='subdepartments',
+    )
     name = models.CharField(
         max_length=100,
         unique=True,
@@ -101,6 +104,8 @@ class Employee(models.Model):
         on_delete=models.PROTECT,
         related_name='employee_profile',
     )
+    must_change_password = models.BooleanField(default=False)
+    password_changed_at = models.DateTimeField(blank=True, null=True)
     employee_id = models.CharField(
         max_length=20,
         unique=True,

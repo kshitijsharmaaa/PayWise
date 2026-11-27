@@ -31,7 +31,7 @@ pip install -r backend/requirements.txt
 
 The Django settings read `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, and the existing
 `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` values from the
-process environment. No real `.env` file is included or required by the settings.
+process environment. For local development, copy `backend/.env.example` to the ignored `backend/.env`. Django loads it automatically using python-dotenv. Existing process variables take precedence.
 
 For local PowerShell development, set debug mode and generate a temporary key in
 the current shell without writing it to the repository:
@@ -51,7 +51,7 @@ Never commit either value.
 
 Password reset email is disabled until `EMAIL_HOST` and `DEFAULT_FROM_EMAIL` are
 set. Use `backend/.env.example` as a reference and configure the values in the
-backend process environment (the project does not load `.env` files). Set `EMAIL_HOST_USER` and
+backend process environment or ignored local `.env`. Set `EMAIL_HOST_USER` and
 `EMAIL_HOST_PASSWORD` using your provider's SMTP credentials or a secret manager;
 do not commit them. Use TLS on the provider's documented port (commonly 587) and
 keep `EMAIL_USE_SSL=false` when using STARTTLS. For implicit TLS (commonly port

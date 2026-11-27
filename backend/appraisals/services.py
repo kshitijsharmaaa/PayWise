@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import IntegrityError, transaction
@@ -45,7 +46,7 @@ def payroll_salary_as_of(employee, effective_date):
 
 
 @transaction.atomic
-def create_initial_salary(*, actor, employee_id, base_salary, effective_from, remarks=''):
+def create_initial_salary(*, actor, employee_id, base_salary, effective_from, remarks='', components=(), is_assignment_revision=False):
     if not is_hr_or_admin(actor):
         raise PermissionError('Only HR staff or administrators may record initial salaries.')
     employee = Employee.objects.select_for_update().get(pk=employee_id)
@@ -55,26 +56,76 @@ def create_initial_salary(*, actor, employee_id, base_salary, effective_from, re
     if not effective_from:
         raise ValueError('Effective date is required.')
     existing = SalaryHistory.objects.filter(employee=employee).order_by('effective_from', 'id')
-    if existing.filter(source_appraisal__isnull=True).exists():
-        raise ValueError('An initial salary has already been recorded for this employee.')
-    earliest = existing.first()
-    if earliest and effective_from >= earliest.effective_from:
-        raise ValueError('Initial salary must be effective before all existing salary history.')
-    earliest_appraisal = Appraisal.objects.filter(employee=employee).order_by('effective_date', 'id').first()
-    if earliest_appraisal and effective_from >= earliest_appraisal.effective_date:
-        raise ValueError('Initial salary must be effective before all existing appraisal revisions.')
-    if earliest and earliest.source_appraisal_id:
-        appraisal = earliest.source_appraisal
-        if salary != appraisal.current_salary:
+    initial = existing.filter(source_appraisal__isnull=True, is_assignment_revision=False)
+    if is_assignment_revision:
+        if not initial.exists():
+            raise ValueError('Record an initial salary before assigning a revision.')
+        if effective_from <= existing.last().effective_from:
+            raise ValueError('The revision must be effective after all existing salary history.')
+    else:
+        if initial.exists():
+            raise ValueError('An initial salary has already been recorded for this employee.')
+        earliest = existing.first()
+        if earliest and effective_from >= earliest.effective_from:
+            raise ValueError('Initial salary must be effective before all existing salary history.')
+        earliest_appraisal = Appraisal.objects.filter(employee=employee).order_by('effective_date', 'id').first()
+        if earliest_appraisal and effective_from >= earliest_appraisal.effective_date:
+            raise ValueError('Initial salary must be effective before all existing appraisal revisions.')
+        if earliest and earliest.source_appraisal_id and salary != earliest.source_appraisal.current_salary:
             raise ValueError('Initial salary must match the current salary recorded by the first appraisal.')
+
+    _assign_components(employee, effective_from, salary, components, is_assignment_revision)
+
     return SalaryHistory.objects.create(
         employee=employee,
         base_salary=salary,
         effective_from=effective_from,
         source_appraisal=None,
+        is_assignment_revision=is_assignment_revision,
         created_by=actor,
         remarks=remarks.strip(),
     )
+
+
+def _assign_components(employee, effective_from, salary, components, revising):
+    from django.core.exceptions import ValidationError
+    from django.db.models import Q
+    from salary_components.models import SalaryComponent
+    from salary_components.services import SalaryComponentWriteConflict, create_salary_component
+
+    for component in components:
+        values = dict(component)
+        if revising:
+            same = SalaryComponent.objects.filter(
+                employee=employee, is_active=True, component_type=values['component_type'],
+                name__iexact=values['name'],
+            )
+            prior = same.filter(effective_start_date__lt=effective_from).filter(
+                Q(effective_end_date__isnull=True) | Q(effective_end_date__gte=effective_from),
+            )
+            for row in prior:
+                row.effective_end_date = effective_from - timedelta(days=1)
+                row.save(update_fields=['effective_end_date', 'updated_at'])
+            following = same.filter(effective_start_date__gt=effective_from).order_by('effective_start_date').first()
+            if following:
+                values['effective_end_date'] = following.effective_start_date - timedelta(days=1)
+        try:
+            create_salary_component({
+                **values,
+                'employee': employee,
+                'effective_start_date': effective_from,
+            })
+        except (ValidationError, SalaryComponentWriteConflict) as exc:
+            raise ValueError(f"Invalid salary component: {exc}") from exc
+
+    applicable = SalaryComponent.objects.filter(
+        employee=employee, is_active=True, effective_start_date__lte=effective_from,
+    ).filter(Q(effective_end_date__isnull=True) | Q(effective_end_date__gte=effective_from))
+    total = salary
+    for kind, amount in applicable.values_list('component_type', 'amount'):
+        total += amount if kind == SalaryComponent.ComponentType.ALLOWANCE else -amount
+    if total < 0:
+        raise ValueError('Deductions cannot exceed basic salary plus allowances.')
 
 
 @transaction.atomic

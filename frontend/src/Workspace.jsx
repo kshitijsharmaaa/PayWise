@@ -22,7 +22,7 @@ import { reportService } from './services/reportApi';
 import { Coins } from 'lucide-react';
 
 
-export default function Workspace({ onLogout }) {
+export default function Workspace({ onLogout, onChangePassword }) {
   const [requestedTab, setRequestedTab] = useState('dashboard');
   const [profileAttempt, setProfileAttempt] = useState(0);
   const [identity, setIdentity] = useState(null);
@@ -105,6 +105,7 @@ export default function Workspace({ onLogout }) {
           profileLoading={profileLoading}
           profileError={profileError}
           onLogout={onLogout}
+          onChangePassword={onChangePassword}
           onQuickAction={() => setCurrentTab('payroll')}
         />
         {/* Main View Router / Switcher */}
@@ -123,8 +124,8 @@ export default function Workspace({ onLogout }) {
             <section className="paywise-hero relative flex items-center justify-between gap-6">
               <div className="paywise-hero-copy relative z-10">
                 <p className="paywise-eyebrow">Workforce overview <span aria-hidden="true">/</span> Live reports</p>
-                <h2 className="mt-2 text-3xl sm:text-[2.15rem] font-semibold tracking-tight text-slate-900">Workforce and payroll overview</h2>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">Current summaries from the records available to your account.</p>
+                <h2 className="mt-2 text-3xl sm:text-[2.15rem] font-semibold tracking-tight text-slate-900">{identity.can_manage ? 'Workforce and payroll overview' : 'My workforce and payroll overview'}</h2>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">{identity.can_manage ? 'Current summaries from the records available to your account.' : 'Review your attendance, leave, salary history, and payslips.'}</p>
                 <div className="paywise-hero-meta mt-5 flex flex-wrap items-center gap-2 text-xs font-medium">
                   <span className="paywise-period-pill"><span className="paywise-period-dot" aria-hidden="true"></span>Monthly payroll cycle</span>
                   <span className="paywise-demo-pill">Live backend data</span>
@@ -146,6 +147,20 @@ export default function Workspace({ onLogout }) {
           )}
           {!identity ? null : currentTab === 'dashboard' ? (
             <>
+              {!identity.can_manage && <nav aria-label="Employee shortcuts" className="flex flex-wrap gap-3">
+                {[
+                  ['employees', 'My Profile'],
+                  ['attendance', 'My Attendance'],
+                  ['leaves', 'My Leave'],
+                  ['salary-history', 'My Salary History'],
+                  ['payslips', 'My Payslips'],
+                ].map(([id, label]) => (
+                  <button key={id} onClick={() => setCurrentTab(id)}
+                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">
+                    {label}
+                  </button>
+                ))}
+              </nav>}
               <ReportsDashboard identity={identity} />
 
               {/* HR Quick Actions Bar */}
@@ -185,17 +200,17 @@ export default function Workspace({ onLogout }) {
               </div>
               <div className="max-w-md mx-auto space-y-2">
                 <h2 className="text-xl font-bold text-white capitalize">
-                  {currentTab} Module Planned
+                  Account Settings
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Settings are pending configuration.
+                  Manage your PayWise password.
                 </p>
                 <div className="pt-2">
                   <button
-                    onClick={() => setCurrentTab('dashboard')}
+                    onClick={onChangePassword}
                     className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
                   >
-                    Return to Dashboard
+                    Change password
                   </button>
                 </div>
               </div>

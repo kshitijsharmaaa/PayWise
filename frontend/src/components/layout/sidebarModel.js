@@ -20,11 +20,16 @@ export function sidebarNavigation(canManage) {
       ],
     },
     {
-      group: 'Payroll & Compensation',
+      group: 'Salary Details',
       items: [
         { id: 'salaries', label: 'Salary Components' },
         { id: 'salary-history', label: canManage ? 'Salary History' : 'My Salary History' },
         ...(canManage ? [{ id: 'appraisals', label: 'Appraisals & Hikes' }] : []),
+      ],
+    },
+    {
+      group: 'Payroll',
+      items: [
         { id: 'payroll', label: canManage ? 'Payroll Processing' : 'My Payroll' },
         { id: 'payslips', label: 'Employee Payslips' },
       ],
