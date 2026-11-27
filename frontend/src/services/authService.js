@@ -1,4 +1,4 @@
-﻿import api from './api';
+import api, { clearSession } from './api';
 
 export const authService = {
   async login(username, password) {
@@ -9,6 +9,7 @@ export const authService = {
 
     const { access, refresh } = response.data;
 
+    clearSession();
     localStorage.setItem('paywise_access_token', access);
 
     if (refresh) {
@@ -33,8 +34,5 @@ export const authService = {
     return response.data;
   },
 
-  logout() {
-    localStorage.removeItem('paywise_access_token');
-    localStorage.removeItem('paywise_refresh_token');
-  },
+  logout: clearSession,
 };

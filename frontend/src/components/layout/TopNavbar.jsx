@@ -3,10 +3,11 @@ import {
   Menu,
   Search,
   Bell,
+  LogOut,
   Plus
 } from 'lucide-react';
 
-export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError }) {
+export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError, onLogout }) {
   const profile = identity?.profile;
   const user = identity?.user || {};
   const name = [profile?.first_name || user.first_name, profile?.last_name || user.last_name].filter(Boolean).join(' ').trim()
@@ -16,7 +17,9 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, iden
   const getTabTitle = (tab) => {
     const titles = {
       dashboard: 'Dashboard',
-      employees: 'Employee Directory & Profiles',
+      employees: identity?.can_manage ? 'Employee Directory & Profiles' : 'My Profile',
+      'salary-history': 'Salary History',
+      appraisals: 'Appraisals & Hikes',
       departments: 'Department & Cost Centers',
       attendance: 'Attendance & Clock-in Records',
       leaves: 'Leave Balances & Approvals',
@@ -80,6 +83,11 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, iden
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
           <span>Quick Run Payroll</span>
         </button>}
+
+        <button onClick={onLogout} aria-label="Sign out" title="Sign out"
+          className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <LogOut className="h-4 w-4" />
+        </button>
 
         {/* Profile Card */}
         <div className="paywise-topbar__profile flex items-center gap-2 pl-2 border-l border-slate-800 shrink-0">

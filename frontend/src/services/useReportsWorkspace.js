@@ -6,7 +6,7 @@ import { payrollService } from './payrollApi';
 
 const listRows = (result) => Array.isArray(result) ? result : Array.isArray(result?.results) ? result.results : [];
 
-export function useReportsWorkspace(filters = {}) {
+export function useReportsWorkspace(filters = {}, { identity, loadFilterOptions = true } = {}) {
   const [profile, setProfile] = useState(null);
   const [canManage, setCanManage] = useState(false);
   const [report, setReport] = useState(null);
@@ -23,16 +23,16 @@ export function useReportsWorkspace(filters = {}) {
     let active = true;
     (async () => {
       try {
-        const identity = await employeeService.me();
-        const manager = Boolean(identity.can_manage);
+        const currentIdentity = identity ?? await employeeService.me();
+        const manager = Boolean(currentIdentity.can_manage);
         const [reportData, departmentRows, employeeRows, periodRows] = await Promise.all([
           reportService.overview(requestFilters),
-          manager ? departmentService.list() : Promise.resolve([]),
-          manager ? employeeService.list() : Promise.resolve([]),
-          payrollService.listPeriods(),
+          loadFilterOptions && manager ? departmentService.list() : Promise.resolve([]),
+          loadFilterOptions && manager ? employeeService.list() : Promise.resolve([]),
+          loadFilterOptions ? payrollService.listPeriods() : Promise.resolve([]),
         ]);
         if (!active) return;
-        setProfile(identity.profile || null);
+        setProfile(currentIdentity.profile || null);
         setCanManage(manager);
         setReport(reportData);
         setDepartments(listRows(departmentRows));
@@ -46,7 +46,7 @@ export function useReportsWorkspace(filters = {}) {
       }
     })();
     return () => { active = false; };
-  }, [requestFilters, reloadKey]);
+  }, [identity, loadFilterOptions, requestFilters, reloadKey]);
 
   const retry = useCallback(() => {
     setLoading(true);

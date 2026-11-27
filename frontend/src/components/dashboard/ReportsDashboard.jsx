@@ -8,8 +8,8 @@ function Card({ title, value, subtitle, Icon }) {
   return <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between"><div><p className="text-xs text-slate-500">{title}</p><p className="mt-1 text-xl font-semibold text-slate-900">{value}</p><p className="mt-1 text-[11px] text-slate-400">{subtitle}</p></div><span className="rounded-lg bg-violet-50 p-2 text-violet-700"><Icon className="h-5 w-5" /></span></div></article>;
 }
 
-export default function ReportsDashboard() {
-  const workspace = useReportsWorkspace();
+export default function ReportsDashboard({ identity }) {
+  const workspace = useReportsWorkspace(undefined, { identity, loadFilterOptions: false });
   const viewState = reportViewState(workspace);
   if (viewState === 'loading') return <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading workforce analytics…</div>;
   if (viewState === 'error') return <div className="rounded-xl border border-rose-200 bg-white p-5"><p role="alert" className="text-sm text-rose-700">{workspace.error}</p><button onClick={workspace.retry} className="mt-2 text-sm text-indigo-700 underline">Retry</button></div>;
