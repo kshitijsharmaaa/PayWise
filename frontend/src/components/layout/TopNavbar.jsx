@@ -1,4 +1,5 @@
-import React from 'react';
+import { useState } from 'react';
+import { sidebarNavigation } from './sidebarModel';
 import {
   Menu,
   Search,
@@ -8,7 +9,16 @@ import {
   Plus
 } from 'lucide-react';
 
-export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError, onLogout, onChangePassword }) {
+export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError, onLogout, onChangePassword, onNavigate }) {
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const matches = identity && term ? sidebarNavigation(identity.can_manage === true)
+    .flatMap(({ items }) => items)
+    .filter(({ id, label }) => id.includes(term) || label.toLowerCase().includes(term)) : [];
+  function navigate(tab) {
+    onNavigate(tab);
+    setQuery('');
+  }
   const profile = identity?.profile;
   const user = identity?.user || {};
   const name = [profile?.first_name || user.first_name, profile?.last_name || user.last_name].filter(Boolean).join(' ').trim()
@@ -61,17 +71,35 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, iden
         <div className="paywise-topbar__search relative hidden md:block w-48 lg:w-64 min-w-0">
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
           <input
-            type="text"
-            placeholder="Search employees, ID, payslips..."
+            type="search"
+            aria-label="Find a PayWise page"
+            placeholder="Find a page…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setQuery('');
+              if (event.key === 'Enter' && matches.length) navigate(matches[0].id);
+            }}
             className="paywise-topbar__search-input w-full min-w-0 pl-9 pr-3 py-1.5 text-xs bg-slate-800/80 border border-slate-700/80 rounded-lg text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500"
           />
+          {identity && term && <ul className="absolute inset-x-0 top-full z-40 mt-1 max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white p-1 text-sm text-slate-800 shadow-lg">
+            {matches.map(({ id, label }) => <li key={id}>
+              <button type="button" className="w-full rounded px-2 py-1.5 text-left hover:bg-slate-100" onClick={() => navigate(id)}>
+                {label}
+              </button>
+            </li>)}
+            {!matches.length && <li className="p-2 text-slate-500">No matching pages.</li>}
+          </ul>}
         </div>
 
-        {/* Notifications */}
+        {/* Leave activity */}
         <button
           className="paywise-topbar__notification relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors shrink-0"
-          title="System Notifications"
-          aria-label="System notifications"
+          type="button"
+          title="Leave activity"
+          aria-label="Leave activity"
+          disabled={!identity}
+          onClick={() => navigate('leaves')}
         >
           <Bell className="w-4 h-4" />
         </button>

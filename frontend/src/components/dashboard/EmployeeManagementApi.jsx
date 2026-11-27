@@ -94,7 +94,7 @@ export default function EmployeeManagement({ onEmployeesChange = ignoreEmployeeC
   };
 
   if (loading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading employee records…</div>;
-  if (pageError && !employees.length) return <div className="rounded-xl border border-rose-200 bg-white p-6"><p className="text-sm text-rose-700">{pageError}</p><button onClick={load} className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"><RotateCw size={15} />Retry</button></div>;
+  if (pageError && !employees.length && !editor && !departments.length) return <div className="rounded-xl border border-rose-200 bg-white p-6"><p className="text-sm text-rose-700">{pageError}</p><button onClick={load} className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"><RotateCw size={15} />Retry</button></div>;
 
   return <section className="space-y-6">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-indigo-500">Organization</p><h2 className="mt-1 text-2xl font-semibold text-slate-900">Employee management</h2><p className="mt-1 text-sm text-slate-500">{canManage ? 'Manage employee profiles and employment details.' : 'Your employee profile.'}</p></div>{canManage && <button disabled={!departments.length || !designations.length} onClick={() => openForm()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Plus size={16} />Add employee</button>}</header>

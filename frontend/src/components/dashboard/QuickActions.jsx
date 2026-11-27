@@ -1,19 +1,16 @@
-import React from 'react';
 import {
   PlayCircle,
   UserPlus,
   FileDown,
-  Calculator,
   CalendarCheck,
-  ShieldAlert,
   ArrowRight
 } from 'lucide-react';
 
-export default function QuickActions({ onRunPayroll, onAddEmployee }) {
+export default function QuickActions({ onRunPayroll, onAddEmployee, onOpenPayslips, onOpenAttendance }) {
   const actions = [
     {
-      title: 'Run October Batch',
-      desc: 'Calculate tax, attendance penalties & disburse salary',
+      title: 'Run Payroll',
+      desc: 'Create and process payroll records for a selected period',
       icon: PlayCircle,
       tone: 'bronze',
       action: onRunPayroll,
@@ -25,23 +22,23 @@ export default function QuickActions({ onRunPayroll, onAddEmployee }) {
       icon: UserPlus,
       tone: 'olive',
       action: onAddEmployee,
-      buttonText: 'New Employee',
+      buttonText: 'Open Employees',
     },
     {
-      title: 'Export Tax & Payslips',
-      desc: 'Download all generated payslips and monthly audit spreadsheets',
+      title: 'Print Payslips',
+      desc: 'Open an approved or paid payslip and save it as a PDF',
       icon: FileDown,
       tone: 'terracotta',
-      action: () => alert('Bulk payslip export will connect to backend API.'),
-      buttonText: 'Download ZIP',
+      action: onOpenPayslips,
+      buttonText: 'Open Payslips',
     },
     {
-      title: 'Attendance Auto-Sync',
-      desc: 'Sync biometric clock-ins and unpaid leave deductions',
+      title: 'Review Attendance',
+      desc: 'View and update attendance records',
       icon: CalendarCheck,
       tone: 'ink',
-      action: () => alert('Biometric sync scheduled with Django backend.'),
-      buttonText: 'Sync Leaves',
+      action: onOpenAttendance,
+      buttonText: 'Open Attendance',
     },
   ];
 

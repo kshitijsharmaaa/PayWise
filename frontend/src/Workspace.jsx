@@ -23,6 +23,7 @@ import { Coins } from 'lucide-react';
 
 
 export default function Workspace({ onLogout, onChangePassword }) {
+  const [ledgerDate] = useState(() => new Date());
   const [requestedTab, setRequestedTab] = useState('dashboard');
   const [profileAttempt, setProfileAttempt] = useState(0);
   const [identity, setIdentity] = useState(null);
@@ -106,6 +107,7 @@ export default function Workspace({ onLogout, onChangePassword }) {
           profileError={profileError}
           onLogout={onLogout}
           onChangePassword={onChangePassword}
+          onNavigate={setCurrentTab}
           onQuickAction={() => setCurrentTab('payroll')}
         />
         {/* Main View Router / Switcher */}
@@ -138,7 +140,7 @@ export default function Workspace({ onLogout, onChangePassword }) {
                   <div className="paywise-ledger-heading"><span className="paywise-ledger-seal">PW</span><span>PAYWISE <small>PEOPLE & PAYROLL</small></span></div>
                   <div className="paywise-ledger-rule paywise-ledger-rule--wide"></div>
                   <div className="paywise-ledger-rule"></div>
-                  <div className="paywise-ledger-footer"><span>OCT</span><span>2026</span><span className="paywise-ledger-stamp">MONTHLY</span></div>
+                  <div className="paywise-ledger-footer"><span>{ledgerDate.toLocaleString('en-IN', { month: 'short' }).toUpperCase()}</span><span>{ledgerDate.getFullYear()}</span><span className="paywise-ledger-stamp">MONTHLY</span></div>
                 </div>
                 <span className="paywise-hero-spark paywise-hero-spark--one"></span>
                 <span className="paywise-hero-spark paywise-hero-spark--two"></span>
@@ -167,6 +169,8 @@ export default function Workspace({ onLogout, onChangePassword }) {
               {identity?.can_manage && <QuickActions
                 onRunPayroll={() => setCurrentTab('payroll')}
                 onAddEmployee={() => setCurrentTab('employees')}
+                onOpenPayslips={() => setCurrentTab('payslips')}
+                onOpenAttendance={() => setCurrentTab('attendance')}
               />}
 
               {/* Recent Disbursals Table */}
@@ -193,7 +197,6 @@ export default function Workspace({ onLogout, onChangePassword }) {
           ) : currentTab === 'reports' ? (
             <ReportsAnalytics />
           ) : (
-            /* Sub-Page Placeholders for planned features */
             <div className="p-10 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mx-auto flex items-center justify-center">
                 <Coins className="w-7 h-7" />

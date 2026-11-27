@@ -67,3 +67,14 @@ tokens in server output.
 If the former development key was committed or shared, replace it with a new
 secret before deployment and invalidate sessions or signed data that relied on
 the old key. This change does not rotate any key automatically.
+
+### Local SMTP verification
+
+Use a local mail catcher such as Mailpit bound to loopback. Point a disposable
+backend instance at the catcher with `EMAIL_HOST=127.0.0.1`, the catcher's SMTP port
+(typically `1025`), `EMAIL_USE_TLS=false`, `EMAIL_USE_SSL=false`, blank SMTP user
+and password, and `DEFAULT_FROM_EMAIL=paywise@example.test`. Set `FRONTEND_URL` to
+the actual local frontend origin. Request a password reset for a synthetic account,
+open the captured message locally, and redeem its link in the frontend. Keep
+captured email and reset links private. Use your mail provider's TLS and verified
+sender settings when configuring an actual SMTP service.
