@@ -1,0 +1,110 @@
+[
+    {
+        "position":  0,
+        "message":  "Final backup before Palak branch switch",
+        "stash":  "bfab4f42dbe3fbc1c583cf742594423cb44405ba",
+        "base":  "3a609d0f803a787d4b9c7612fd326e29f1bac296",
+        "working":  {
+                        "exported":  40,
+                        "excluded":  0,
+                        "deleted":  [
+                                        "frontend/src/pages/LoginPage.jsx"
+                                    ]
+                    },
+        "staged":  {
+                       "exported":  0,
+                       "excluded":  0,
+                       "deleted":  [
+
+                                   ]
+                   },
+        "untracked":  {
+                          "exported":  0,
+                          "excluded":  0,
+                          "deleted":  [
+
+                                      ]
+                      }
+    },
+    {
+        "position":  1,
+        "message":  "Safety backup before switching to Palak latest branch",
+        "stash":  "77ec900680153dbf09b45db09113f4ba7954e019",
+        "base":  "3a609d0f803a787d4b9c7612fd326e29f1bac296",
+        "working":  {
+                        "exported":  40,
+                        "excluded":  0,
+                        "deleted":  [
+                                        "frontend/src/pages/LoginPage.jsx"
+                                    ]
+                    },
+        "staged":  {
+                       "exported":  0,
+                       "excluded":  0,
+                       "deleted":  [
+
+                                   ]
+                   },
+        "untracked":  {
+                          "exported":  0,
+                          "excluded":  0,
+                          "deleted":  [
+
+                                      ]
+                      }
+    },
+    {
+        "position":  2,
+        "message":  "Backup before downloading Palak latest work",
+        "stash":  "84b03a06f2029231ef1b9d784bb33d8a7bf6d80a",
+        "base":  "3a609d0f803a787d4b9c7612fd326e29f1bac296",
+        "working":  {
+                        "exported":  40,
+                        "excluded":  0,
+                        "deleted":  [
+                                        "frontend/src/pages/LoginPage.jsx"
+                                    ]
+                    },
+        "staged":  {
+                       "exported":  0,
+                       "excluded":  0,
+                       "deleted":  [
+
+                                   ]
+                   },
+        "untracked":  {
+                          "exported":  33,
+                          "excluded":  0,
+                          "deleted":  [
+
+                                      ]
+                      }
+    },
+    {
+        "position":  3,
+        "message":  "Backup local login and authentication changes",
+        "stash":  "2dd7d8c7808e95ee3db6d2e239eb7dc6c99ee71f",
+        "base":  "4967deab545deebb2d32e310182dabe5ce262e9c",
+        "working":  {
+                        "exported":  8,
+                        "excluded":  0,
+                        "deleted":  [
+
+                                    ]
+                    },
+        "staged":  {
+                       "exported":  0,
+                       "excluded":  0,
+                       "deleted":  [
+
+                                   ]
+                   },
+        "untracked":  {
+                          "exported":  6,
+                          "excluded":  0,
+                          "deleted":  [
+
+                                      ]
+                      }
+    }
+]

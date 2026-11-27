@@ -1,0 +1,330 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paywise-ink: #24221f;
+  --color-paywise-charcoal: #302d29;
+  --color-paywise-beige: #f2ebdd;
+  --color-paywise-ivory: #faf8f3;
+  --color-paywise-border: #e5ded1;
+  --color-paywise-bronze: #b58b63;
+  --color-paywise-olive: #827c69;
+  --color-paywise-terracotta: #9a5545;
+  --color-paywise-text: #292722;
+  --color-paywise-muted: #777166;
+}
+
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #292722;
+  background: #faf8f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  --pw-ink: #24221f;
+  --pw-charcoal: #302d29;
+  --pw-beige: #f2ebdd;
+  --pw-ivory: #faf8f3;
+  --pw-border: #e5ded1;
+  --pw-bronze: #b58b63;
+  --pw-olive: #827c69;
+  --pw-terracotta: #9a5545;
+  --pw-text: #292722;
+  --pw-muted: #777166;
+  --pw-shadow: 0 2px 10px rgb(36 34 31 / 5%);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--pw-ivory); color: var(--pw-text); }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 2px solid var(--pw-bronze); outline-offset: 2px; }
+code, pre { font-family: "SFMono-Regular", Consolas, monospace; }
+main { width: 100%; max-width: 1680px; margin-inline: auto; color: var(--pw-text); }
+main h1, main h2, main h3 { color: var(--pw-text); letter-spacing: -.025em; }
+main h1, main h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; }
+
+/* Warm replacements for the existing slate utility surfaces. */
+.bg-slate-950, [class~="bg-slate-950/60"] { background-color: var(--pw-ivory) !important; }
+.bg-slate-900, [class~="bg-slate-900/60"], [class~="bg-slate-900/80"] { background-color: #fff !important; }
+.bg-slate-800, [class~="bg-slate-800/40"], [class~="bg-slate-800/50"], [class~="bg-slate-800/60"], [class~="bg-slate-800/70"], [class~="bg-slate-800/80"] { background-color: #f5f1e9 !important; }
+[class*="border-slate-"] { border-color: var(--pw-border) !important; }
+[class*="divide-slate-"] > :not(:last-child) { border-color: var(--pw-border) !important; }
+[class*="text-slate-100"], [class*="text-slate-200"], [class*="text-slate-300"] { color: var(--pw-text) !important; }
+[class*="text-slate-400"], [class*="text-slate-500"] { color: var(--pw-muted) !important; }
+[class*="hover:bg-slate-"]:hover { background-color: #eee7db !important; }
+[class*="hover:text-white"]:hover { color: var(--pw-ink) !important; }
+[class*="shadow-"] { --tw-shadow: var(--pw-shadow); box-shadow: var(--pw-shadow) !important; }
+.rounded-2xl { border-radius: 14px !important; }
+.bg-gradient-to-b, .bg-gradient-to-r, .bg-gradient-to-tr { background-image: none !important; }
+
+/* Accent utilities keep all states within the black, bronze and earth palette. */
+[class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"], [class*="bg-cyan-"], [class*="bg-sky-"] { background-color: #f1ebe1 !important; }
+[class*="border-indigo-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-cyan-"], [class*="border-sky-"] { border-color: #dfd2c0 !important; }
+[class*="text-indigo-"], [class*="text-violet-"], [class*="text-purple-"], [class*="text-cyan-"], [class*="text-sky-"] { color: #806448 !important; }
+[class*="bg-emerald-"], [class*="bg-green-"] { background-color: #edf0e8 !important; }
+[class*="border-emerald-"], [class*="border-green-"] { border-color: #d7ddcf !important; }
+[class*="text-emerald-"], [class*="text-green-"] { color: #626d52 !important; }
+[class*="bg-amber-"], [class*="bg-yellow-"] { background-color: #f4eee2 !important; }
+[class*="border-amber-"], [class*="border-yellow-"] { border-color: #e6dac4 !important; }
+[class*="text-amber-"], [class*="text-yellow-"] { color: #84643c !important; }
+[class*="bg-rose-"], [class*="bg-red-"] { background-color: #f4eae6 !important; }
+[class*="border-rose-"], [class*="border-red-"] { border-color: #e7d2ca !important; }
+[class*="text-rose-"], [class*="text-red-"] { color: #8e4f42 !important; }
+[class~="text-white"] { color: var(--pw-text) !important; }
+button[class~="bg-indigo-600"], button[data-active="true"] { color: #fff !important; }
+button[class~="bg-indigo-600"] .text-white, button[data-active="true"] .text-white { color: #fff !important; }
+[class~="bg-indigo-600"] { background-color: var(--pw-charcoal) !important; }
+button[class~="bg-indigo-600"]:hover { background-color: #51483d !important; }
+
+/* Shared shell and navigation. */
+.paywise-sidebar { background: var(--pw-charcoal) !important; border-color: #454039 !important; color: #f7f3eb; }
+.paywise-sidebar [class*="text-slate-"] { color: #d0c8bb !important; }
+.paywise-sidebar [class*="border-slate-"] { border-color: #48433a !important; }
+.paywise-sidebar [class*="bg-slate-"] { background-color: #38342f !important; }
+.paywise-sidebar .text-white, .paywise-sidebar [class~="text-white"] { color: #faf8f3 !important; }
+.paywise-sidebar button[data-active="true"] { background: #8c6c4d !important; color: #fff !important; box-shadow: none !important; }
+.paywise-sidebar button[data-active="true"] [class*="text-"] { color: #fff !important; }
+.paywise-sidebar button:hover:not([data-active="true"]) { background: #3a3630 !important; }
+.paywise-sidebar button:focus-visible { outline-color: #d6b996; }
+header:not(.pw-login-topbar) { background: rgb(250 248 243 / 96%) !important; border-color: var(--pw-border) !important; color: var(--pw-text); box-shadow: 0 1px 4px rgb(36 34 31 / 3%); }
+header:not(.pw-login-topbar) [class*="bg-slate-"] { background-color: #f5f1e9 !important; }
+header:not(.pw-login-topbar) [class*="border-slate-"] { border-color: var(--pw-border) !important; }
+header:not(.pw-login-topbar) [class~="text-white"] { color: var(--pw-text) !important; }
+header:not(.pw-login-topbar) button[class~="bg-indigo-600"], header:not(.pw-login-topbar) button[class~="bg-indigo-600"] [class~="text-white"] { color: #fff !important; }
+
+/* Shared form, table, card, badge and dialog treatment. */
+input, select, textarea { color: var(--pw-text) !important; background-color: #fff !important; border-color: var(--pw-border) !important; border-radius: 8px; }
+input::placeholder, textarea::placeholder { color: #918a7d !important; }
+input:focus, select:focus, textarea:focus { border-color: var(--pw-bronze) !important; --tw-ring-color: rgb(181 139 99 / 24%) !important; }
+input:disabled, select:disabled, textarea:disabled { background: #f1eee8 !important; color: #918a7d !important; }
+main table { border-color: var(--pw-border); color: var(--pw-text); }
+main table thead { background-color: #f5f1e9; }
+main table th { color: #756e62; font-weight: 600; }
+main table td, main table th { border-color: var(--pw-border); }
+main table tbody tr { transition: background-color .15s ease; }
+main table tbody tr:hover { background-color: #faf7f0; }
+main [class*="rounded-xl"][class*="border"] { border-color: var(--pw-border); }
+main .bg-white { background-color: #fff !important; }
+main [class*="backdrop-blur"] { backdrop-filter: none; }
+main [class*="ring-white"] { --tw-ring-color: rgb(181 139 99 / 16%); }
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: #c9c0b2; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #9f927f; }
+@media (max-width: 640px) { main { padding: 1rem !important; } }
+
+
+/* Quiet entrance and interaction motion; content animates on mount, not each state update. */
+@keyframes pw-content-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pw-card-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pw-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pw-modal-enter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.paywise-page > * { animation: pw-content-enter 260ms cubic-bezier(.2,.7,.2,1) both; }
+.paywise-page > :nth-child(2) { animation-delay: 35ms; }
+.paywise-page > :nth-child(3) { animation-delay: 65ms; }
+.paywise-page > :nth-child(4) { animation-delay: 90ms; }
+.paywise-page > .grid:nth-child(2) > * { animation: pw-card-enter 280ms cubic-bezier(.2,.7,.2,1) both; }
+.paywise-page > .grid:nth-child(2) > :nth-child(2) { animation-delay: 35ms; }
+.paywise-page > .grid:nth-child(2) > :nth-child(3) { animation-delay: 65ms; }
+.paywise-page > .grid:nth-child(2) > :nth-child(4) { animation-delay: 90ms; }
+.paywise-modal-backdrop { animation: pw-modal-fade 170ms ease-out both; }
+.paywise-modal-panel { animation: pw-modal-enter 200ms cubic-bezier(.2,.7,.2,1) both; }
+button, a, input, select, textarea { transition-property: color, background-color, border-color, box-shadow, transform; transition-duration: 180ms; transition-timing-function: cubic-bezier(.2,.7,.2,1); }
+button:hover:not(:disabled) { transform: translateY(-1px); }
+.paywise-sidebar button:hover:not([data-active="true"]) { transform: translateX(2px); }
+main table tbody tr { transition: background-color 160ms ease; }
+select:focus, input:focus, textarea:focus { transition-duration: 180ms; }
+.animate-spin { animation-duration: 1.5s !important; }
+.animate-pulse { animation-duration: 2.2s !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* PayWise workspace atmosphere: warm ambient light and a quiet paper grain. */
+.paywise-workspace { background: transparent; }
+.paywise-workspace::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #faf8f3;
+  background-image:
+    radial-gradient(ellipse at 78% 4%, rgb(181 139 99 / 8%), transparent 27%),
+    radial-gradient(ellipse at 18% 48%, rgb(130 124 105 / 4%), transparent 34%),
+    repeating-linear-gradient(0deg, rgb(48 45 41 / 2%) 0, rgb(48 45 41 / 2%) 1px, transparent 1px, transparent 5px);
+}
+
+/* Ledger-inspired dashboard welcome panel. */
+.paywise-hero {
+  min-height: 218px;
+  overflow: hidden;
+  padding: clamp(1.4rem, 3vw, 2.25rem);
+  border: 1px solid #e0d5c3;
+  border-radius: 18px;
+  background: linear-gradient(112deg, #f2ebdd 0%, #f8f5ed 58%, #efe5d4 100%);
+  box-shadow: 0 12px 32px rgb(48 45 41 / 6%), inset 0 1px 0 rgb(255 255 255 / 75%);
+}
+.paywise-hero::before {
+  content: "";
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  top: -210px;
+  right: 4%;
+  border-radius: 50%;
+  border: 1px solid rgb(181 139 99 / 18%);
+  box-shadow: 0 0 0 24px rgb(181 139 99 / 4%), 0 0 0 49px rgb(181 139 99 / 3%);
+}
+.paywise-hero-copy { max-width: 690px; }
+.paywise-eyebrow { color: #806448; font-size: .68rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.paywise-eyebrow span { padding-inline: .4rem; color: #b58b63; }
+.paywise-hero h2 { font-size: clamp(1.8rem, 3.1vw, 2.25rem); line-height: 1.12; }
+.paywise-period-pill, .paywise-demo-pill { display: inline-flex; align-items: center; gap: .5rem; min-height: 30px; padding: .4rem .7rem; border: 1px solid rgb(181 139 99 / 25%); border-radius: 999px; background: rgb(255 255 255 / 55%); color: #574d3e; }
+.paywise-period-dot { width: 7px; height: 7px; border-radius: 50%; background: #827c69; box-shadow: 0 0 0 3px rgb(130 124 105 / 13%); }
+.paywise-demo-pill { border-color: rgb(130 124 105 / 18%); color: #777166; }
+.paywise-hero-art { position: relative; flex: 0 0 230px; height: 175px; margin-right: clamp(.2rem, 2vw, 1.5rem); }
+.paywise-hero-ring { position: absolute; top: 50%; left: 50%; border: 1px solid rgb(181 139 99 / 27%); border-radius: 50%; transform: translate(-50%, -50%); }
+.paywise-hero-ring--outer { width: 178px; height: 178px; }
+.paywise-hero-ring--inner { width: 140px; height: 140px; border-style: dashed; opacity: .72; }
+.paywise-ledger-card { position: absolute; z-index: 2; top: 50%; left: 50%; width: 180px; height: 126px; padding: 15px 17px; border: 1px solid #e5ded1; border-radius: 10px; background: #fffdf8; box-shadow: 0 15px 28px rgb(48 45 41 / 14%), 0 3px 8px rgb(48 45 41 / 7%); transform: translate(-50%, -50%) rotate(-4deg); }
+.paywise-ledger-heading { display: flex; align-items: center; gap: 8px; color: #302d29; font-size: 8px; font-weight: 800; letter-spacing: .14em; }
+.paywise-ledger-heading small { display: block; margin-top: 3px; color: #918a7d; font-size: 6px; font-weight: 600; letter-spacing: .12em; }
+.paywise-ledger-seal { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 7px; background: #302d29; color: #f2ebdd; font-family: Georgia, serif; font-size: 9px; letter-spacing: 0; }
+.paywise-ledger-rule { width: 65%; height: 4px; margin-top: 12px; border-radius: 99px; background: #e9e2d6; }
+.paywise-ledger-rule--wide { width: 100%; margin-top: 17px; }
+.paywise-ledger-footer { display: flex; align-items: center; gap: 7px; margin-top: 15px; color: #777166; font-size: 7px; font-weight: 700; letter-spacing: .12em; }
+.paywise-ledger-stamp { margin-left: auto; padding: 3px 5px; border: 1px solid #d9c5a9; border-radius: 4px; color: #896b4d; font-size: 6px; }
+.paywise-hero-spark { position: absolute; z-index: 3; width: 8px; height: 8px; border-radius: 50%; background: #b58b63; box-shadow: 0 0 0 5px rgb(181 139 99 / 13%); }
+.paywise-hero-spark--one { top: 24px; right: 20px; }
+.paywise-hero-spark--two { bottom: 24px; left: 15px; width: 5px; height: 5px; background: #827c69; box-shadow: 0 0 0 4px rgb(130 124 105 / 12%); }
+
+/* Distinctive KPI hierarchy with a restrained earthy marker. */
+.paywise-stat-card {
+  --stat-accent: #b58b63;
+  --stat-tint: #f3ece2;
+  min-height: 158px;
+  overflow: hidden;
+  border-color: #e5ded1 !important;
+  border-radius: 14px !important;
+  background: linear-gradient(145deg, #fff 0%, #fdfbf7 100%) !important;
+  box-shadow: 0 3px 12px rgb(48 45 41 / 5%), inset 0 1px 0 #fff !important;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease !important;
+}
+.paywise-stat-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--stat-accent); opacity: .88; }
+.paywise-stat-card[data-tone="emerald"], .paywise-stat-card__icon[data-tone="emerald"], .paywise-stat-card[data-tone="cyan"], .paywise-stat-card__icon[data-tone="cyan"] { --stat-accent: #777c67; --stat-tint: #eef0e8; }
+.paywise-stat-card[data-tone="amber"], .paywise-stat-card__icon[data-tone="amber"] { --stat-accent: #9a5545; --stat-tint: #f4eae6; }
+.paywise-stat-card[data-tone="rose"], .paywise-stat-card__icon[data-tone="rose"] { --stat-accent: #9a5545; --stat-tint: #f4eae6; }
+.paywise-stat-card h3 { color: #24221f !important; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.8rem, 2vw, 2.1rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.1; }
+.paywise-stat-card > div:first-of-type > div:first-child > p:first-child { letter-spacing: .11em; }
+.paywise-stat-card__icon { background: var(--stat-tint) !important; color: var(--stat-accent) !important; box-shadow: inset 0 0 0 1px rgb(181 139 99 / 8%); }
+.paywise-stat-card:hover { transform: translateY(-3px); border-color: #d4c2a9 !important; box-shadow: 0 14px 26px rgb(48 45 41 / 10%), inset 0 1px 0 #fff !important; }
+
+/* Chart and workflow panels have a consistent paper surface and clear header. */
+.paywise-chart-panel, .paywise-action-panel { border-color: #e5ded1 !important; border-radius: 15px !important; background: #fffefa !important; box-shadow: 0 4px 16px rgb(48 45 41 / 5%), inset 0 1px 0 #fff !important; transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease !important; }
+.paywise-chart-panel:hover, .paywise-action-panel:hover { border-color: #dbccb6 !important; box-shadow: 0 11px 24px rgb(48 45 41 / 8%), inset 0 1px 0 #fff !important; }
+.paywise-chart-panel > div:first-child { padding-bottom: 14px; border-bottom: 1px solid #eee8de; }
+.paywise-chart-panel h2, .paywise-action-panel h2 { color: #302d29 !important; font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
+.paywise-department-panel { background: linear-gradient(160deg, #fffefa, #f8f4eb) !important; }
+.paywise-action-card { border-color: #e5ded1 !important; border-radius: 12px !important; background: #fbfaf6 !important; transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease !important; }
+.paywise-action-card:hover { transform: translateY(-3px); border-color: #d4c2a9 !important; background: #fff !important; box-shadow: 0 10px 20px rgb(48 45 41 / 7%) !important; }
+.paywise-action-icon { display: inline-grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgb(255 255 255 / 25%); border-radius: 10px; box-shadow: 0 4px 8px rgb(48 45 41 / 12%); transition: transform 200ms ease; }
+.paywise-action-icon[data-tone="bronze"] { background: #8d7154 !important; color: #fff !important; }
+.paywise-action-icon[data-tone="olive"] { background: #777c67 !important; color: #fff !important; }
+.paywise-action-icon[data-tone="terracotta"] { background: #9a5545 !important; color: #fff !important; }
+.paywise-action-icon[data-tone="ink"] { background: #302d29 !important; color: #fff !important; }
+.paywise-action-card:hover .paywise-action-icon { transform: translateY(-2px) rotate(-3deg); }
+
+/* Cohesive navigation details and warmer profile mark. */
+.paywise-brand-mark { border: 1px solid rgb(255 255 255 / 23%); border-radius: 11px !important; background: linear-gradient(145deg, #c29a70, #9d7651) !important; box-shadow: 0 5px 12px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 20%); }
+.paywise-sidebar .flex-1 > div + div { padding-top: .85rem; border-top: 1px solid rgb(242 235 221 / 9%); }
+.paywise-sidebar button[data-active="true"] { position: relative; overflow: hidden; border: 1px solid rgb(181 139 99 / 25%); border-radius: 9px; background: #f2ebdd !important; color: #302d29 !important; box-shadow: 0 4px 12px rgb(0 0 0 / 15%) !important; }
+.paywise-sidebar button[data-active="true"]::before { content: ""; position: absolute; inset: 6px auto 6px 0; width: 3px; border-radius: 0 3px 3px 0; background: #b58b63; }
+.paywise-sidebar button[data-active="true"] [class*="text-"], .paywise-sidebar button[data-active="true"] .text-white { color: #302d29 !important; }
+.paywise-sidebar button[data-active="true"] span { color: #302d29; }
+.paywise-sidebar button[data-active="true"] .inline-flex { background: #e5d6c1 !important; border-color: transparent !important; }
+.paywise-sidebar button { transition: transform 190ms ease, background-color 190ms ease, color 190ms ease, box-shadow 190ms ease !important; }
+.paywise-sidebar button:hover:not([data-active="true"]) { transform: translateX(3px); background: #3b3731 !important; }
+.paywise-avatar { border: 1px solid rgb(255 255 255 / 40%); background: linear-gradient(145deg, #b58b63, #8d7154); box-shadow: 0 2px 7px rgb(48 45 41 / 18%); }
+
+@media (max-width: 720px) {
+  .paywise-hero { min-height: 0; }
+  .paywise-hero-art { flex-basis: 150px; width: 150px; margin-right: -1.5rem; transform: scale(.82); transform-origin: right center; }
+}
+@media (max-width: 560px) {
+  .paywise-hero { padding: 1.25rem; }
+  .paywise-hero-art { display: none; }
+  .paywise-hero::before { right: -245px; }
+  .paywise-stat-card { min-height: 145px; }
+}
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff !important; color: #000 !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  aside, header, .no-print { display: none !important; }
+  main { width: 100% !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .payslips-screen > :not(.print-payslip) { display: none !important; }
+  .print-payslip { display: block !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .print-payslip * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .reports-screen > :not(.report-print-content) { display: none !important; }
+  .report-print-content { display: block !important; }
+  .report-print-content > * { break-inside: avoid; }
+}
+@media print {
+  .paywise-workspace::before, .paywise-hero-art { display: none !important; }
+  .paywise-stat-card, .paywise-chart-panel, .paywise-action-panel, .paywise-action-card { box-shadow: none !important; transform: none !important; }
+}
+/* Shared top navigation sizing: content defines height, controls share a baseline. */
+.paywise-topbar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(1rem, 2.4vw, 2rem);
+  min-height: 88px;
+  height: auto !important;
+  padding: 14px clamp(16px, 3vw, 32px) !important;
+  overflow: visible;
+}
+.paywise-topbar__identity, .paywise-topbar__copy { min-width: 0; }
+.paywise-topbar__title-row { flex-wrap: wrap; row-gap: 4px; }
+.paywise-topbar__title { flex: 1 1 210px; max-width: 100%; line-height: 1.28; overflow-wrap: anywhere; }
+.paywise-topbar__subtitle { max-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.paywise-topbar__actions { justify-content: flex-end; gap: clamp(8px, 1.1vw, 14px); }
+.paywise-topbar__search { flex: 0 1 clamp(150px, 18vw, 250px); width: clamp(150px, 18vw, 250px); }
+.paywise-topbar__search-input { height: 38px; padding-block: 8px; }
+.paywise-topbar__period { min-height: 38px; white-space: nowrap; }
+.paywise-topbar__notification { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; }
+.paywise-topbar__action { min-height: 38px; white-space: nowrap; }
+.paywise-topbar__profile { min-height: 40px; }
+
+@media (max-width: 1023px) {
+  .paywise-topbar { grid-template-columns: minmax(0, 1fr); row-gap: 12px; min-height: 0; padding-block: 14px !important; }
+  .paywise-topbar__identity, .paywise-topbar__actions { grid-column: 1; width: 100%; }
+  .paywise-topbar__actions { justify-content: flex-end; }
+  .paywise-topbar__title { flex-basis: auto; }
+  .paywise-topbar__search { flex-basis: min(42vw, 270px); width: min(42vw, 270px); }
+}
+@media (max-width: 639px) {
+  .paywise-topbar { row-gap: 10px; padding: 12px 16px !important; }
+  .paywise-topbar__identity { align-items: flex-start; }
+  .paywise-topbar__copy { flex: 1 1 0; }
+  .paywise-topbar__title-row { align-items: flex-start; gap: 6px 8px; }
+  .paywise-topbar__title { flex: 1 1 180px; font-size: 1rem; }
+  .paywise-topbar__date { margin-top: 1px; }
+  .paywise-topbar__subtitle { max-width: 34rem; font-size: 10px; }
+  .paywise-topbar__actions { display: grid; grid-template-columns: minmax(0, 1fr) 38px 38px auto 38px; gap: 8px; }
+  .paywise-topbar__search { display: block !important; grid-column: 1; width: auto; min-width: 0; }
+  .paywise-topbar__notification { grid-column: 2; }
+  .paywise-topbar__action { display: inline-flex !important; grid-column: 3; width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .paywise-topbar__action span { display: none; }
+  .paywise-topbar__profile { grid-column: 4; }
+  .paywise-topbar__logout { grid-column: 5; width: 38px; height: 38px; min-height: 38px; padding: 0; }
+  .paywise-topbar__logout span { display: none; }
+}
+@media print {
+  .paywise-topbar { display: none !important; }
+}
