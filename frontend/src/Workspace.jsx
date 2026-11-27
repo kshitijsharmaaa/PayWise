@@ -5,6 +5,7 @@ import RecentPayrollTable from './components/dashboard/RecentPayrollTableApi';
 import ReportsDashboard from './components/dashboard/ReportsDashboard';
 import QuickActions from './components/dashboard/QuickActions';
 import { sidebarNavigation } from './components/layout/sidebarModel';
+import DepartmentManagement from './components/dashboard/DepartmentManagement';
 import EmployeeManagement from './components/dashboard/EmployeeManagementApi';
 import AppraisalManagement from './components/dashboard/AppraisalManagement';
 import SalaryComponentManagement from './components/dashboard/SalaryComponentManagement';
@@ -158,6 +159,8 @@ export default function Workspace({ onLogout }) {
             </>
           ) : currentTab === 'employees' ? (
             <EmployeeManagement />
+          ) : currentTab === 'departments' ? (
+            <DepartmentManagement />
           ) : currentTab === 'appraisals' ? (
             <AppraisalManagement />
           ) : currentTab === 'salaries' ? (
@@ -185,7 +188,7 @@ export default function Workspace({ onLogout }) {
                   {currentTab} Module Planned
                 </h2>
                 <p className="text-xs text-slate-400">
-                  This section will be wired to the Django REST Framework endpoints once models and migrations are applied by Kshitij.
+                  Settings are pending configuration.
                 </p>
                 <div className="pt-2">
                   <button

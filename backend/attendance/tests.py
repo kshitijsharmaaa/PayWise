@@ -59,7 +59,7 @@ class AttendanceApiTests(TestCase):
                 Attendance.objects.create(
                     employee=self.employee,
                     attendance_date=date(2025, 2, 10),
-                    status='unrecognized',
+                    status='invalid',
                 )
 
     def test_check_out_must_be_later_than_check_in(self):
