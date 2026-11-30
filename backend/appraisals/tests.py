@@ -99,8 +99,8 @@ class AppraisalWorkflowTests(TestCase):
         url = reverse('appraisal-decision', args=[appraisal['id']])
         missing = self.client.post(url, {'decision': 'on_hold'}, format='json')
         self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('hold_reason', missing.data)
-        held = self.client.post(url, {'decision': 'on_hold', 'hold_reason': 'Waiting for review'}, format='json')
+        self.assertIn('hold_reason_code', missing.data)
+        held = self.client.post(url, {'decision': 'on_hold', 'hold_reason_code': 'pending_management_approval', 'hold_reason': 'Waiting for review'}, format='json')
         self.assertEqual(held.status_code, status.HTTP_200_OK)
         self.assertEqual(held.data['decision'], 'on_hold')
         self.assertEqual(held.data['decision_history'][-1]['hold_reason'], 'Waiting for review')
@@ -108,7 +108,7 @@ class AppraisalWorkflowTests(TestCase):
     def test_approval_records_actor_audit_and_effective_salary(self):
         appraisal = self.create_appraisal()
         response = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
-            'decision': 'approved', 'decision_remarks': 'Approved for next cycle.',
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Approved for next cycle.',
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         record = Appraisal.objects.get(pk=appraisal['id'])
@@ -121,10 +121,48 @@ class AppraisalWorkflowTests(TestCase):
         self.assertEqual(record.decision_history.count(), 2)
         self.assertEqual(record.decision_history.last().actor, self.hr)
 
+    def test_approved_salary_uses_approved_hike_not_expected_proposal(self):
+        appraisal = self.create_appraisal(hike_percentage='15.00')
+        url = reverse('appraisal-decision', args=[appraisal['id']])
+        review = self.client.post(url, {'decision': 'under_review'}, format='json')
+        self.assertEqual(review.status_code, status.HTTP_200_OK, review.data)
+        self.assertFalse(SalaryHistory.objects.filter(source_appraisal_id=appraisal['id']).exists())
+        approved = self.client.post(url, {
+            'decision': 'approved', 'approved_hike_percentage': '7.50',
+            'decision_remarks': 'Approved at budgeted rate.',
+        }, format='json')
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertEqual(approved.data['expected_hike_percentage'], '15.00')
+        self.assertEqual(approved.data['approved_hike_percentage'], '7.50')
+        self.assertEqual(approved.data['expected_revised_salary'], '46000.00')
+        self.assertEqual(approved.data['approved_revised_salary'], '43000.00')
+        self.assertEqual(SalaryHistory.objects.get(source_appraisal_id=appraisal['id']).base_salary, Decimal('43000.00'))
+
+    def test_reporting_manager_can_decide_only_direct_report_appraisal(self):
+        manager_user = get_user_model().objects.create_user(username='appraisal-manager', first_name='Asha', last_name='Manager')
+        manager = Employee.objects.create(
+            user=manager_user, employee_id='APR-MGR', first_name='Asha', last_name='Manager',
+            email='asha.manager@example.com', department=self.employee.department,
+            designation=self.employee.designation, hire_date='2020-01-01', date_of_birth='1988-01-01',
+            address='Manager Road',
+        )
+        self.employee.reporting_manager = manager
+        self.employee.save(update_fields=['reporting_manager'])
+        appraisal = self.create_appraisal()
+        self.client.force_authenticate(manager_user)
+        listed = self.client.get(reverse('appraisal-list'))
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(listed.data), 1)
+        approved = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Manager approved.',
+        }, format='json')
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertEqual(approved.data['decided_by_name'], 'Asha Manager')
+
     def test_duplicate_approval_is_rejected_and_does_not_add_history(self):
         appraisal = self.create_appraisal()
         url = reverse('appraisal-decision', args=[appraisal['id']])
-        body = {'decision': 'approved', 'decision_remarks': 'Approved.'}
+        body = {'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Approved.'}
         self.assertEqual(self.client.post(url, body, format='json').status_code, status.HTTP_200_OK)
         duplicate = self.client.post(url, body, format='json')
         self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
@@ -146,7 +184,7 @@ class AppraisalWorkflowTests(TestCase):
         self.client.force_authenticate(self.employee_user)
         list_response = self.client.get(reverse('appraisal-list'))
         decision_response = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
-            'decision': 'approved', 'decision_remarks': 'Unauthorized.',
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Unauthorized.',
         }, format='json')
         self.assertEqual(list_response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(decision_response.status_code, status.HTTP_403_FORBIDDEN)
@@ -167,7 +205,7 @@ class AppraisalWorkflowTests(TestCase):
         self.assertEqual(draft_response.status_code, status.HTTP_201_CREATED, draft_response.data)
         appraisal = self.create_appraisal()
         approved = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
-            'decision': 'approved', 'decision_remarks': 'Approved.',
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Approved.',
         }, format='json')
         self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
         prior.refresh_from_db()
@@ -191,14 +229,14 @@ class AppraisalWorkflowTests(TestCase):
     def test_salary_as_of_date_uses_latest_effective_entry(self):
         record_data = self.create_appraisal()
         self.client.post(reverse('appraisal-decision', args=[record_data['id']]), {
-            'decision': 'approved', 'decision_remarks': 'Approved.',
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Approved.',
         }, format='json')
         self.assertEqual(current_salary_as_of(self.employee, '2026-03-31'), None)
         self.assertEqual(current_salary_as_of(self.employee, '2026-04-01'), Decimal('44000.00'))
 
     def test_database_rejects_duplicate_salary_effective_date(self):
         first = self.create_appraisal()
-        self.client.post(reverse('appraisal-decision', args=[first['id']]), {'decision': 'approved', 'decision_remarks': 'First.'}, format='json')
+        self.client.post(reverse('appraisal-decision', args=[first['id']]), {'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'First.'}, format='json')
         second = self.client.post(reverse('appraisal-list'), self.payload(
             appraisal_period='FY 2027-28', current_salary='44000.00',
         ), format='json')
@@ -224,7 +262,7 @@ class AppraisalWorkflowTests(TestCase):
         self.assertEqual(current_salary_as_of(self.employee, '2026-03-31'), Decimal('40000.00'))
         appraisal = self.create_appraisal()
         decision = self.client.post(reverse('appraisal-decision', args=[appraisal['id']]), {
-            'decision': 'approved', 'decision_remarks': 'Approved.',
+            'decision': 'approved', 'approved_hike_percentage': '10.00', 'decision_remarks': 'Approved.',
         }, format='json')
         self.assertEqual(decision.status_code, status.HTTP_200_OK, decision.data)
         history = SalaryHistory.objects.filter(employee=self.employee).order_by('effective_from')

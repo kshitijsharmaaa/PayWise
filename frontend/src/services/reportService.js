@@ -1,6 +1,8 @@
 export function createReportService(client) {
   return {
     overview: (filters = {}) => client.get('/reports/overview/', { params: filters }).then(({ data }) => data),
+    exportFile: (type, format = 'csv') => client.get(`/reports/export.${format}`, { params: { type }, responseType: 'blob' }).then(({ data, headers }) => ({ data, filename: headers?.['content-disposition'] || `paywise-${type}.${format}` })),
+    exportCsv: (type) => client.get('/reports/export.csv', { params: { type }, responseType: 'blob' }).then(({ data }) => data),
   };
 }
 

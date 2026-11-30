@@ -44,7 +44,8 @@ export function validateAppraisal(values, employees) {
 }
 
 export function validateAppraisalDecision(values) {
-  if (values.decision === 'on_hold' && !values.hold_reason?.trim()) return { hold_reason: 'A hold reason is required.' };
+  if (values.decision === 'on_hold' && !values.hold_reason_code) return { hold_reason_code: 'Choose a hold reason.' };
+  if (values.decision === 'approved' && (parseScaled(values.approved_hike_percentage) === null || parseScaled(values.approved_hike_percentage) < 0n || parseScaled(values.approved_hike_percentage) > 10000n)) return { approved_hike_percentage: 'Approved hike must be from 0 to 100.' };
   if (['approved', 'rejected'].includes(values.decision) && !values.decision_remarks?.trim()) return { decision_remarks: 'Decision remarks are required.' };
   return {};
 }

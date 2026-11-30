@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import Login from './components/Login';
 import { useEffect } from 'react';
 import ResetPassword from './components/ResetPassword';
@@ -7,8 +7,8 @@ import TopNavbar from './components/layout/TopNavbar';
 import RecentPayrollTable from './components/dashboard/RecentPayrollTableApi';
 import ReportsDashboard from './components/dashboard/ReportsDashboard';
 import QuickActions from './components/dashboard/QuickActions';
-import Modal from './components/common/Modal';
 import EmployeeManagement from './components/dashboard/EmployeeManagementApi';
+import OrganizationManagement from './components/dashboard/OrganizationManagement';
 import AppraisalManagement from './components/dashboard/AppraisalManagement';
 import SalaryComponentManagement from './components/dashboard/SalaryComponentManagement';
 import SalaryHistoryManagement from './components/dashboard/SalaryHistoryManagement';
@@ -18,14 +18,10 @@ import LeaveManagement from './components/dashboard/LeaveManagement';
 import PayrollManagement from './components/dashboard/PayrollManagementApi';
 import Payslips from './components/dashboard/PayslipsApi';
 import ReportsAnalytics from './components/dashboard/ReportsAnalyticsApi';
+import SettingsManagement from './components/dashboard/SettingsManagement';
 import { departmentService, employeeService } from './services/organizationApi';
 import { reportService } from './services/reportApi';
-
-import {
-  Download,
-  CheckCircle,
-  Coins
-} from 'lucide-react';
+import { authService } from './services/authService';
 
 export default function App() {
   if (['/reset-password', '/reset-password/'].includes(window.location.pathname)) {
@@ -40,11 +36,20 @@ function PayWiseApp() {
     () => Boolean(localStorage.getItem('paywise_access_token'))
   );
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await authService.logout(); } catch { /* Local credentials are cleared even when the server is unreachable. */ }
+    setIsAuthenticated(false);
+  };
+  const handleSessionExpired = () => {
     localStorage.removeItem('paywise_access_token');
     localStorage.removeItem('paywise_refresh_token');
     setIsAuthenticated(false);
   };
+
+  useEffect(() => {
+    window.addEventListener('paywise:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('paywise:session-expired', handleSessionExpired);
+  }, []);
 
 
   const [currentTab, setCurrentTab] = useState('dashboard');
@@ -54,9 +59,6 @@ function PayWiseApp() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [selectedEmployee, setSelectedEmployee] = useState(null);
-  const [isRunPayrollOpen, setIsRunPayrollOpen] = useState(false);
-  const [isPayrollSuccess, setIsPayrollSuccess] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -94,15 +96,6 @@ function PayWiseApp() {
     return () => { active = false; };
   }, [isAuthenticated]);
 
-  // Trigger quick run payroll simulation
-  const handleProcessPayroll = () => {
-    setIsPayrollSuccess(true);
-    setTimeout(() => {
-      setIsRunPayrollOpen(false);
-      setIsPayrollSuccess(false);
-    }, 2000);
-  };
-
   if (!isAuthenticated) {
     return <Login onLogin={() => setIsAuthenticated(true)} />;
   }
@@ -132,6 +125,7 @@ function PayWiseApp() {
           profileLoading={profileLoading}
           profileError={profileError}
           onQuickAction={() => setCurrentTab('payroll')}
+          onLogout={handleLogout}
         />
         {/* Main View Router / Switcher */}
         <main className="paywise-page flex-1 p-4 lg:p-8 space-y-6">
@@ -175,6 +169,8 @@ function PayWiseApp() {
             </>
           ) : currentTab === 'employees' ? (
             <EmployeeManagement />
+          ) : currentTab === 'departments' ? (
+            <OrganizationManagement />
           ) : currentTab === 'appraisals' ? (
             <AppraisalManagement />
           ) : currentTab === 'salaries' ? (
@@ -191,165 +187,17 @@ function PayWiseApp() {
             <Payslips />
           ) : currentTab === 'reports' ? (
             <ReportsAnalytics />
+          ) : currentTab === 'settings' ? (
+            <SettingsManagement />
           ) : (
-            /* Sub-Page Placeholders for planned features */
-            <div className="p-10 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mx-auto flex items-center justify-center">
-                <Coins className="w-7 h-7" />
-              </div>
-              <div className="max-w-md mx-auto space-y-2">
-                <h2 className="text-xl font-bold text-white capitalize">
-                  {currentTab} Module Planned
-                </h2>
-                <p className="text-xs text-slate-400">
-                  This section will be wired to the Django REST Framework endpoints once models and migrations are applied by Kshitij.
-                </p>
-                <div className="pt-2">
-                  <button
-                    onClick={() => setCurrentTab('dashboard')}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-                  >
-                    Return to Dashboard
-                  </button>
-                </div>
-              </div>
-            </div>
+            <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+              <h2 className="text-xl font-semibold text-slate-900">Page unavailable</h2>
+              <p className="mt-2 text-sm text-slate-500">Choose a section from the navigation to continue.</p>
+            </section>
           )}
         </main>
       </div>
 
-      {/* Modal: Employee Payslip Preview */}
-      <Modal
-        isOpen={!!selectedEmployee}
-        onClose={() => setSelectedEmployee(null)}
-        title={selectedEmployee ? `Employee Payslip ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${selectedEmployee.name}` : ''}
-      >
-        {selectedEmployee && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-slate-700/60">
-              <div>
-                <p className="text-slate-400 text-[11px]">Employee ID</p>
-                <p className="font-bold font-mono text-white">{selectedEmployee.id}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-[11px]">Designation</p>
-                <p className="font-semibold text-white">{selectedEmployee.role}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-[11px]">Department</p>
-                <p className="font-semibold text-indigo-400">{selectedEmployee.department}</p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-slate-200">Earnings & Allowances</h4>
-              <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 space-y-1.5 font-mono">
-                <div className="flex justify-between text-slate-300">
-                  <span>Basic Salary</span>
-                  <span>{selectedEmployee.base}</span>
-                </div>
-                <div className="flex justify-between text-cyan-400">
-                  <span>House Rent & Travel Allowance</span>
-                  <span>+{selectedEmployee.allowance}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-slate-200">Statutory Deductions</h4>
-              <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 space-y-1.5 font-mono">
-                <div className="flex justify-between text-rose-400">
-                  <span>Income Tax & Provident Fund</span>
-                  <span>-{selectedEmployee.deductions}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/40 flex items-center justify-between font-mono">
-              <span className="font-bold text-indigo-200 text-sm">Net Pay Payable</span>
-              <span className="font-bold text-white text-lg">{selectedEmployee.net}</span>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setSelectedEmployee(null)}
-                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  alert(`Downloading Payslip PDF for ${selectedEmployee.name}`);
-                  setSelectedEmployee(null);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export PDF</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Modal: Run Monthly Payroll Batch */}
-      <Modal
-        isOpen={isRunPayrollOpen}
-        onClose={() => setIsRunPayrollOpen(false)}
-        title="Execute Monthly Payroll Run (October 2026)"
-      >
-        <div className="space-y-4 text-xs">
-          {isPayrollSuccess ? (
-            <div className="py-6 text-center space-y-3">
-              <CheckCircle className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
-              <p className="font-bold text-white text-sm">Payroll Batch Calculated!</p>
-              <p className="text-slate-400 text-xs">
-                Disbursement schedule recorded for 128 employees.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p className="text-slate-300">
-                You are preparing to run payroll for <strong>October 2026</strong>. This will compute total base salaries, attendance deductions, and statutory taxes.
-              </p>
-
-              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Total Employees Included:</span>
-                  <span className="font-bold text-white">128</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Estimated Total Gross:</span>
-                  <span className="font-mono font-bold text-white">$123,950</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Estimated Tax Deductions:</span>
-                  <span className="font-mono font-bold text-rose-400">-$18,200</span>
-                </div>
-                <div className="border-t border-slate-700 pt-1 flex justify-between font-bold text-indigo-300">
-                  <span>Net Disbursal:</span>
-                  <span className="font-mono text-white text-sm">$102,450</span>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  onClick={() => setIsRunPayrollOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleProcessPayroll}
-                  className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30"
-                >
-                  Confirm & Calculate Batch
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </Modal>
     </div>
   );
 }

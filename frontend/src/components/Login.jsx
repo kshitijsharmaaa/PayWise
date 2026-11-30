@@ -224,13 +224,13 @@ export default function Login({ onLogin }) {
             ) : (
               <form onSubmit={handleSubmit} className="pw-login-form" noValidate>
                 <div className="pw-field">
-                  <label htmlFor="username">Username</label>
+                  <label htmlFor="username">Username or email</label>
                   <div className="pw-input-wrap">
                     <span aria-hidden="true">◎</span>
                     <input
                       id="username"
                       autoComplete="username"
-                      placeholder="Enter your username"
+                      placeholder="Enter your username or email"
                       required
                       value={username}
                       onChange={(event) => {

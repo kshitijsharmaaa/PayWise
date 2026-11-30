@@ -1,4 +1,5 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
+from .models import Employee
 
 
 def is_hr_or_admin(user):
@@ -26,9 +27,14 @@ class EmployeeRecordPermission(BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
-        return is_hr_or_admin(request.user) or view.action in {'retrieve', 'me'}
+        if is_hr_or_admin(request.user):
+            return True
+        is_manager = Employee.objects.filter(reporting_manager__user=request.user).exists()
+        return view.action == 'me' or view.action == 'retrieve' or (view.action == 'list' and is_manager)
 
     def has_object_permission(self, request, view, obj):
         if is_hr_or_admin(request.user):
             return True
-        return view.action == 'retrieve' and obj.user_id == request.user.pk
+        if view.action == 'retrieve' and obj.user_id == request.user.pk:
+            return True
+        return bool(view.action in {'list', 'retrieve'} and obj.reporting_manager_id and obj.reporting_manager.user_id == request.user.pk and request.method in SAFE_METHODS)

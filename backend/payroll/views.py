@@ -1,6 +1,9 @@
 from decimal import Decimal
+from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.db import IntegrityError
+from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -8,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from employees.permissions import is_hr_or_admin
-from .models import PayrollAdjustment, PayrollPeriod, PayrollRecord
+from .models import PayrollAdjustment, PayrollDeductionRule, PayrollPeriod, PayrollRecord
 from .permissions import (
     PayrollAdjustmentPermission,
     PayrollPeriodPermission,
@@ -16,6 +19,7 @@ from .permissions import (
 )
 from .serializers import (
     PayrollAdjustmentSerializer,
+    PayrollDeductionRuleSerializer,
     PayrollPeriodSerializer,
     PayrollRecordSerializer,
 )
@@ -29,12 +33,36 @@ from .services import (
     process_payroll,
     update_payroll_adjustment,
 )
+from .payslips import render_payslip_pdf
 
 
 class PayrollPeriodViewSet(ModelViewSet):
     queryset = PayrollPeriod.objects.all()
     serializer_class = PayrollPeriodSerializer
     permission_classes = [PayrollPeriodPermission]
+
+    @action(detail=True, methods=['get'], url_path='payslips.zip')
+    def payslips_zip(self, request, *args, **kwargs):
+        if not is_hr_or_admin(request.user):
+            raise PermissionDenied('Only authorized payroll staff may download bulk payslips.')
+        period = self.get_object()
+        records = PayrollRecord.objects.select_related('employee__department', 'employee__designation', 'period').filter(
+            period=period, status__in=[PayrollRecord.Status.APPROVED, PayrollRecord.Status.PAID],
+        ).order_by('employee__employee_id')
+        archive = BytesIO()
+        with ZipFile(archive, 'w', ZIP_DEFLATED) as bundle:
+            for record in records:
+                bundle.writestr(f'{record.employee.employee_id}-{period.start_date}.pdf', render_payslip_pdf(record))
+        response = HttpResponse(archive.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename="paywise-payslips-{period.start_date}.zip"'
+        return response
+
+
+class PayrollDeductionRuleViewSet(ModelViewSet):
+    queryset = PayrollDeductionRule.objects.all()
+    serializer_class = PayrollDeductionRuleSerializer
+    permission_classes = [PayrollPeriodPermission]
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
 
 
 class PayrollRecordViewSet(ModelViewSet):
@@ -97,6 +125,15 @@ class PayrollRecordViewSet(ModelViewSet):
         except PayrollRecord.DoesNotExist as exc:
             raise NotFound() from exc
         return Response(self.get_serializer(record).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'])
+    def payslip(self, request, *args, **kwargs):
+        record = self.get_object()
+        if record.status not in {PayrollRecord.Status.APPROVED, PayrollRecord.Status.PAID}:
+            raise ValidationError('Payslips are available after payroll approval.')
+        response = HttpResponse(render_payslip_pdf(record), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{record.employee.employee_id}-{record.period.start_date}-payslip.pdf"'
+        return response
 
     @action(detail=True, methods=['post'])
     def process(self, request, *args, **kwargs):

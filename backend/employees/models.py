@@ -89,7 +89,19 @@ class Employee(models.Model):
         GUARDIAN = 'guardian', _('Guardian')
         FATHER = 'father', _('Father')
         MOTHER = 'mother', _('Mother')
+        BROTHER = 'brother', _('Brother')
+        SISTER = 'sister', _('Sister')
+        SON = 'son', _('Son')
+        DAUGHTER = 'daughter', _('Daughter')
+        LEGAL_GUARDIAN = 'legal_guardian', _('Legal Guardian')
         OTHER = 'other', _('Other')
+
+    class EmploymentType(models.TextChoices):
+        FULL_TIME = 'full_time', _('Full-time')
+        PART_TIME = 'part_time', _('Part-time')
+        CONTRACT = 'contract', _('Contract')
+        TEMPORARY = 'temporary', _('Temporary')
+        INTERN = 'intern', _('Intern')
 
     class EmploymentStatus(models.TextChoices):
         ACTIVE = 'active', _('Active')
@@ -107,6 +119,7 @@ class Employee(models.Model):
         validators=[MinLengthValidator(2), employee_id_validator],
     )
     first_name = models.CharField(max_length=150, blank=True, default='')
+    middle_name = models.CharField(max_length=150, blank=True, default='')
     last_name = models.CharField(max_length=150, blank=True, default='')
     email = models.EmailField(max_length=254, blank=True, null=True)
     department = models.ForeignKey(
@@ -123,6 +136,8 @@ class Employee(models.Model):
     hire_date = models.DateField()
     date_of_birth = models.DateField(validators=[validate_date_of_birth])
     address = models.TextField()
+    current_address = models.TextField(blank=True, default='')
+    same_as_permanent_address = models.BooleanField(default=False)
     gender = models.CharField(max_length=20, choices=Gender.choices, blank=True)
     marital_status = models.CharField(max_length=20, choices=MaritalStatus.choices, blank=True)
     family_relationship = models.CharField(
@@ -132,6 +147,20 @@ class Employee(models.Model):
     )
     family_member_name = models.CharField(max_length=150, blank=True)
     family_contact_number = models.CharField(max_length=20, blank=True, validators=[phone_validator])
+    emergency_contact_number = models.CharField(max_length=20, blank=True, validators=[phone_validator])
+    emergency_contact_relationship = models.CharField(max_length=20, choices=FamilyRelationship.choices, blank=True)
+    employment_type = models.CharField(
+        max_length=12,
+        choices=EmploymentType.choices,
+        default=EmploymentType.FULL_TIME,
+    )
+    reporting_manager = models.ForeignKey(
+        'self',
+        on_delete=models.PROTECT,
+        related_name='direct_reports',
+        null=True,
+        blank=True,
+    )
     employment_status = models.CharField(
         max_length=12,
         choices=EmploymentStatus.choices,

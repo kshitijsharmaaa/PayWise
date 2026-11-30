@@ -1,4 +1,5 @@
 import secrets
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
@@ -29,10 +30,26 @@ class DesignationSerializer(serializers.ModelSerializer):
 
 class EmployeeSerializer(serializers.ModelSerializer):
     employee_id = serializers.CharField(read_only=True)
+    basic_salary = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal('0.01'),
+        required=False, write_only=True,
+    )
     first_name = serializers.CharField(max_length=150, required=True, allow_blank=False)
     last_name = serializers.CharField(max_length=150, required=True, allow_blank=False)
     email = serializers.EmailField(max_length=254, required=True, allow_blank=False)
-    address = serializers.CharField(required=True, allow_blank=False, trim_whitespace=True)
+    address = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        trim_whitespace=True,
+        error_messages={
+            'blank': 'Please enter a valid address.',
+            'required': 'Please enter a valid address.',
+        },
+    )
+    current_address = serializers.CharField(required=False, allow_blank=True, trim_whitespace=True)
+    reporting_manager = serializers.PrimaryKeyRelatedField(
+        queryset=Employee.objects.all(), required=False, allow_null=True,
+    )
     department = serializers.PrimaryKeyRelatedField(queryset=Department.objects.all(), required=True)
     designation = serializers.PrimaryKeyRelatedField(queryset=Designation.objects.all(), required=True)
 
@@ -41,35 +58,43 @@ class EmployeeSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'employee_id',
+            'basic_salary',
             'first_name',
+            'middle_name',
             'last_name',
             'email',
             'phone',
             'date_of_birth',
             'gender',
             'address',
+            'current_address',
+            'same_as_permanent_address',
             'marital_status',
             'family_relationship',
             'family_member_name',
             'family_contact_number',
+            'emergency_contact_number',
+            'emergency_contact_relationship',
             'department',
             'designation',
             'hire_date',
+            'employment_type',
             'employment_status',
+            'reporting_manager',
             'created_at',
             'updated_at',
         ]
         read_only_fields = ['id', 'employee_id', 'created_at', 'updated_at']
 
     def validate_email(self, value):
-        email = value.strip()
+        email = value.strip().lower()
         employees = Employee.objects.filter(email__iexact=email)
         users = get_user_model()._default_manager.filter(email__iexact=email)
         if self.instance is not None:
             employees = employees.exclude(pk=self.instance.pk)
             users = users.exclude(pk=self.instance.user_id)
         if employees.exists() or users.filter(employee_profile__isnull=False).exists():
-            raise serializers.ValidationError('An employee with this email address already exists.')
+            raise serializers.ValidationError('This email address is already registered.')
         return email
 
     def validate(self, attrs):
@@ -90,11 +115,26 @@ class EmployeeSerializer(serializers.ModelSerializer):
         if missing:
             raise serializers.ValidationError(missing)
 
+        same_address = attrs.get(
+            'same_as_permanent_address',
+            getattr(self.instance, 'same_as_permanent_address', False),
+        )
+        permanent_address = attrs.get('address', getattr(self.instance, 'address', '')).strip()
+        current_address = attrs.get('current_address', getattr(self.instance, 'current_address', '')).strip()
+        if same_address:
+            attrs['current_address'] = permanent_address
+        elif not current_address:
+            raise serializers.ValidationError({'current_address': 'Please enter a valid address.'})
+
+        manager = attrs.get('reporting_manager', getattr(self.instance, 'reporting_manager', None))
+        if self.instance and manager and manager.pk == self.instance.pk:
+            raise serializers.ValidationError({'reporting_manager': 'An employee cannot report to themselves.'})
+
         department = attrs.get('department', getattr(self.instance, 'department', None))
         designation = attrs.get('designation', getattr(self.instance, 'designation', None))
         if department and designation and designation.department_id not in (None, department.pk):
             raise serializers.ValidationError({
-                'designation': 'Select a designation assigned to the chosen department.'
+                'designation': 'Please select a designation valid for the chosen department.'
             })
 
         relation = attrs.get('family_relationship', getattr(self.instance, 'family_relationship', ''))
@@ -106,6 +146,19 @@ class EmployeeSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'family_contact_number': 'Enter the family member contact number.'})
         if not relation and (member_name or contact):
             raise serializers.ValidationError({'family_relationship': 'Select the family relationship.'})
+
+        emergency_relationship = attrs.get(
+            'emergency_contact_relationship',
+            getattr(self.instance, 'emergency_contact_relationship', ''),
+        )
+        emergency_number = attrs.get(
+            'emergency_contact_number',
+            getattr(self.instance, 'emergency_contact_number', ''),
+        )
+        if bool(emergency_relationship) != bool(emergency_number):
+            raise serializers.ValidationError({
+                'emergency_contact_relationship': 'Enter both the emergency contact relationship and number.'
+            })
         return attrs
 
     @staticmethod
@@ -132,6 +185,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
         first_name = validated_data['first_name']
         last_name = validated_data['last_name']
         email = validated_data['email']
+        basic_salary = validated_data.pop('basic_salary', None)
         with transaction.atomic():
             user_model = get_user_model()
             user = user_model._default_manager.filter(email__iexact=email).first()
@@ -152,11 +206,22 @@ class EmployeeSerializer(serializers.ModelSerializer):
             user.email = email
             user.save(update_fields=['first_name', 'last_name', 'email'])
             try:
-                return Employee.objects.create(user=user, **validated_data)
+                employee = Employee.objects.create(user=user, **validated_data)
+                if basic_salary is not None:
+                    from appraisals.services import create_initial_salary
+
+                    create_initial_salary(
+                        actor=self.context['request'].user,
+                        employee_id=employee.pk,
+                        base_salary=basic_salary,
+                        effective_from=employee.hire_date,
+                        remarks='Initial salary recorded during employee registration.',
+                    )
+                return employee
             except IntegrityError as error:
                 if Employee.objects.filter(email__iexact=email).exists():
                     raise serializers.ValidationError({
-                        'email': 'An employee with this email address already exists.'
+                        'email': 'This email address is already registered.'
                     }) from error
                 raise
 

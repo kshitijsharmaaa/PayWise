@@ -87,6 +87,15 @@ class PayrollRecord(models.Model):
         default=Decimal('0.00'),
         validators=[money_validator],
     )
+    unpaid_leave_deduction = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0.00'), validators=[money_validator],
+    )
+    statutory_deductions = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0.00'), validators=[money_validator],
+    )
+    attendance_deduction = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0.00'), validators=[money_validator],
+    )
     net_salary = models.DecimalField(
         max_digits=14,
         decimal_places=2,
@@ -260,3 +269,55 @@ class PayrollAdjustment(models.Model):
 
     def __str__(self):
         return f'{self.adjustment_type}: {self.amount} ({self.reason})'
+
+
+class PayrollDeductionRule(models.Model):
+    class Method(models.TextChoices):
+        PERCENTAGE = 'percentage', _('Percentage')
+        FIXED = 'fixed', _('Fixed amount')
+
+    class SalaryBase(models.TextChoices):
+        BASIC = 'basic', _('Basic salary')
+        GROSS = 'gross', _('Gross earnings')
+
+    code = models.SlugField(max_length=32)
+    name = models.CharField(max_length=120)
+    method = models.CharField(max_length=12, choices=Method.choices)
+    rate = models.DecimalField(max_digits=8, decimal_places=4, validators=[MinValueValidator(Decimal('0.00'))])
+    salary_base = models.CharField(max_length=8, choices=SalaryBase.choices, default=SalaryBase.BASIC)
+    minimum_salary = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, validators=[money_validator])
+    maximum_salary = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, validators=[money_validator])
+    cap_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, validators=[money_validator])
+    eligible_employment_types = models.JSONField(default=list, blank=True)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['code', '-effective_from']
+        constraints = [
+            models.UniqueConstraint(fields=['code', 'effective_from'], name='payroll_rule_code_effective_unique'),
+            models.CheckConstraint(condition=Q(effective_to__isnull=True) | Q(effective_to__gte=F('effective_from')), name='payroll_rule_effective_date_range'),
+            models.CheckConstraint(condition=Q(maximum_salary__isnull=True) | Q(minimum_salary__isnull=True) | Q(maximum_salary__gte=F('minimum_salary')), name='payroll_rule_salary_threshold_range'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.method == self.Method.PERCENTAGE and self.rate > 100:
+            raise ValidationError({'rate': _('Percentage rules cannot exceed 100%.')})
+        allowed = set(Employee.EmploymentType.values)
+        if not isinstance(self.eligible_employment_types, list) or set(self.eligible_employment_types) - allowed:
+            raise ValidationError({'eligible_employment_types': _('Choose valid employment types.')})
+
+
+class PayrollDeductionSnapshot(models.Model):
+    payroll_record = models.ForeignKey(PayrollRecord, on_delete=models.CASCADE, related_name='deduction_snapshots')
+    rule_code = models.CharField(max_length=32)
+    rule_name = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[money_validator])
+
+    class Meta:
+        ordering = ['rule_code']
+        constraints = [models.UniqueConstraint(fields=['payroll_record', 'rule_code'], name='payroll_deduction_snapshot_unique_rule')]

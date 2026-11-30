@@ -13,8 +13,8 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from employees.models import Department, Designation, Employee
-from .models import LeaveRequest
-from .services import LeaveReviewError, review_leave_request
+from .models import CompanyHoliday, LeaveBalance, LeavePolicy, LeaveRequest
+from .services import LeaveReviewError, count_working_leave_days, review_leave_request
 
 
 class LeaveRequestApiTests(TestCase):
@@ -50,6 +50,10 @@ class LeaveRequestApiTests(TestCase):
             hire_date=date(2024, 1, 1),
             date_of_birth=date(1988, 1, 1),
         )
+        for employee in [cls.employee, cls.other_employee, cls.staff_employee]:
+            for year in [2025, 2026]:
+                for leave_type in ['annual', 'sick', 'personal']:
+                    LeaveBalance.objects.create(employee=employee, year=year, leave_type=leave_type, allocated_days=30)
 
     def make_request(self, employee=None, **overrides):
         values = {
@@ -72,6 +76,23 @@ class LeaveRequestApiTests(TestCase):
         )
         with self.assertRaises(ValidationError):
             leave_request.full_clean()
+
+    def test_working_day_count_respects_configured_weekends_holidays_and_half_days(self):
+        LeavePolicy.objects.create(effective_from='2025-01-01', working_weekdays=[0, 1, 2, 3, 4], unpaid_leave_divisor='working_days')
+        CompanyHoliday.objects.create(date='2025-03-11', name='Company holiday')
+        full = self.make_request(start_date='2025-03-10', end_date='2025-03-16')
+        half = self.make_request(start_date='2025-03-10', end_date='2025-03-10', day_part=LeaveRequest.DayPart.AM)
+        self.assertEqual(count_working_leave_days(full), 4.0)
+        self.assertEqual(count_working_leave_days(half), 0.5)
+
+    def test_paid_leave_approval_is_limited_by_allocated_balance(self):
+        request = self.make_request(start_date='2025-03-10', end_date='2025-03-11')
+        LeaveBalance.objects.filter(employee=self.employee, year=2025, leave_type='annual').update(allocated_days=1)
+        client = APIClient(); client.force_authenticate(self.staff_user)
+        response = client.post(reverse('leave-request-approve', args=[request.pk]))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Insufficient annual leave balance', str(response.data))
+        self.assertEqual(LeaveRequest.objects.get(pk=request.pk).status, LeaveRequest.Status.PENDING)
 
     def test_leave_api_requires_authentication(self):
         response = APIClient().get(reverse('leave-request-list'))
@@ -215,8 +236,8 @@ class LeaveRequestApiTests(TestCase):
         reject_response = client.post(
             reverse('leave-request-reject', args=[leave_request.pk]),
         )
-        self.assertEqual(approve_response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(reject_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(approve_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(reject_response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_staff_can_review_and_review_metadata_is_saved(self):
         leave_request = self.make_request()
@@ -249,6 +270,20 @@ class LeaveRequestApiTests(TestCase):
         self.assertEqual(leave_request.reviewer, self.staff_user)
         self.assertIsNotNone(leave_request.reviewed_at)
         self.assertEqual(leave_request.review_remarks, 'Please coordinate team coverage before reapplying.')
+
+    def test_staff_must_provide_a_rejection_reason(self):
+        leave_request = self.make_request()
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        response = client.post(
+            reverse('leave-request-reject', args=[leave_request.pk]),
+            {'remarks': '   '},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('A rejection reason is required.', str(response.data))
+        leave_request.refresh_from_db()
+        self.assertEqual(leave_request.status, 'pending')
 
     def test_staff_cannot_review_own_leave_request(self):
         leave_request = self.make_request(employee=self.staff_employee)
@@ -337,6 +372,7 @@ class LeaveRequestAdminSecurityTests(TestCase):
             hire_date=date(2024, 1, 1),
             date_of_birth=date(1988, 1, 1),
         )
+        LeaveBalance.objects.create(employee=cls.employee, year=2025, leave_type='annual', allocated_days=20)
         content_type = ContentType.objects.get_for_model(LeaveRequest)
         cls.staff_user.user_permissions.add(
             *Permission.objects.filter(content_type=content_type),

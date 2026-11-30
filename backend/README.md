@@ -67,3 +67,57 @@ tokens in server output.
 If the former development key was committed or shared, replace it with a new
 secret before deployment and invalidate sessions or signed data that relied on
 the old key. This change does not rotate any key automatically.
+
+## Current application setup
+
+The current Django project lives in `backend/config`. The API uses Django REST
+Framework and SimpleJWT. PostgreSQL is selected through the `DB_NAME`,
+`DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` process variables; SQLite is
+used only when the project is explicitly configured for local/test use.
+
+From the repository root, install the listed dependencies and run:
+
+```powershell
+cd backend
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+The frontend runs separately:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Set `VITE_API_BASE_URL` to the API origin plus `/api` when the backend is not at
+`http://127.0.0.1:8000/api`. Configure CORS and `ALLOWED_HOSTS` for the deployed
+frontend/backend origins. Configure SMTP with `EMAIL_HOST`, `EMAIL_PORT`,
+`EMAIL_USE_TLS` or `EMAIL_USE_SSL`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and
+`DEFAULT_FROM_EMAIL`; SMTP credentials belong in protected environment
+configuration, never source control.
+
+## Tests and migration checks
+
+```powershell
+cd backend
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+cd ..\frontend
+npm test
+npm run lint
+npm run build
+```
+
+PostgreSQL-only concurrency tests require the PostgreSQL service and test
+database to be available. A SQLite run skips those tests and does not verify
+PostgreSQL locking behavior. Run migrations against a backed-up PostgreSQL
+database before deploying new versions.
+
+## API reference
+
+See [API.md](API.md) for route groups, workflow endpoints, role boundaries,
+exports, and payslip downloads.

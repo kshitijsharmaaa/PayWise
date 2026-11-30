@@ -1,9 +1,14 @@
-from collections import Counter
+﻿from collections import Counter
+import csv
+from io import BytesIO, StringIO
+from zipfile import ZIP_DEFLATED, ZipFile
+from xml.etree.ElementTree import Element, SubElement, tostring
 from decimal import Decimal
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from django.http import HttpResponse
 from django.utils.dateparse import parse_date
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -15,6 +20,7 @@ from attendance.models import Attendance
 from employees.models import Department, Employee
 from employees.permissions import is_hr_or_admin
 from leaves.models import LeaveRequest
+from leaves.services import count_working_leave_days
 from payroll.models import PayrollPeriod, PayrollRecord
 from salary_components.models import SalaryComponent
 
@@ -35,6 +41,36 @@ def _date_range(queryset, field, start, end):
     if end:
         queryset = queryset.filter(**{f'{field}__lte': end})
     return queryset
+
+
+def _xlsx_from_csv_text(content):
+    rows = list(csv.reader(StringIO(content.lstrip('\ufeff'))))
+    ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    rel_ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    worksheet = Element(f'{{{ns}}}worksheet')
+    sheet_data = SubElement(worksheet, f'{{{ns}}}sheetData')
+    for row_index, values in enumerate(rows, start=1):
+        row = SubElement(sheet_data, f'{{{ns}}}row', {'r': str(row_index)})
+        for column_index, value in enumerate(values):
+            column = ''
+            number = column_index + 1
+            while number:
+                number, remainder = divmod(number - 1, 26)
+                column = chr(65 + remainder) + column
+            cell = SubElement(row, f'{{{ns}}}c', {'r': f'{column}{row_index}', 't': 'inlineStr'})
+            inline = SubElement(cell, f'{{{ns}}}is')
+            SubElement(inline, f'{{{ns}}}t').text = value
+    workbook = Element(f'{{{ns}}}workbook')
+    sheets = SubElement(workbook, f'{{{ns}}}sheets')
+    SubElement(sheets, f'{{{ns}}}sheet', {'name': 'PayWise Export', 'sheetId': '1', f'{{{rel_ns}}}id': 'rId1'})
+    archive = BytesIO()
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as book:
+        book.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        book.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        book.writestr('xl/workbook.xml', tostring(workbook, encoding='utf-8', xml_declaration=True))
+        book.writestr('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+        book.writestr('xl/worksheets/sheet1.xml', tostring(worksheet, encoding='utf-8', xml_declaration=True))
+    return archive.getvalue()
 
 
 @api_view(['GET'])
@@ -97,8 +133,13 @@ def reports_overview(request):
             raise ValidationError({'leave_status': 'Select a valid leave status.'})
         leaves = leaves.filter(status=leave_status)
     leave_counts = {row['status']: row['count'] for row in leaves.values('status').annotate(count=Count('id'))}
+    from types import SimpleNamespace
     approved_leave_days = sum(
-        (min(row.end_date, end or row.end_date) - max(row.start_date, start or row.start_date)).days + 1
+        count_working_leave_days(SimpleNamespace(
+            start_date=max(row.start_date, start or row.start_date),
+            end_date=min(row.end_date, end or row.end_date),
+            day_part=row.day_part,
+        ))
         for row in leaves.filter(status=LeaveRequest.Status.APPROVED)
     )
 
@@ -216,3 +257,68 @@ def reports_overview(request):
         'salary_distribution': salary_distribution,
         'salary_components': component_summary,
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def reports_export(request):
+    user = request.user
+    staff = is_hr_or_admin(user)
+    try:
+        own_employee = user.employee_profile
+    except ObjectDoesNotExist:
+        own_employee = None
+    if not staff and own_employee is None:
+        raise PermissionDenied('An employee profile is required to export reports.')
+    kind = request.query_params.get('type', '')
+    allowed = {'payroll', 'leaves', 'appraisals', 'salary_history', 'departments'}
+    if kind not in allowed:
+        raise ValidationError({'type': f'Choose one of: {", ".join(sorted(allowed))}.'})
+    if kind in {'appraisals', 'departments'} and not staff:
+        raise PermissionDenied('This report is available to HR staff and administrators.')
+    export_format = request.query_params.get('format', 'xlsx' if request.path.endswith('.xlsx') else 'csv')
+    if export_format not in {'csv', 'xlsx'}:
+        raise ValidationError({'format': 'Choose csv or xlsx.'})
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="paywise-{kind}-{timezone.localdate().isoformat()}.csv"'
+    response.write('\ufeff')
+    writer = csv.writer(response)
+    if kind == 'payroll':
+        rows = PayrollRecord.objects.select_related('employee', 'period').filter(
+            status__in=[PayrollRecord.Status.APPROVED, PayrollRecord.Status.PAID],
+        )
+        if not staff:
+            rows = rows.filter(employee=own_employee)
+        writer.writerow(['Employee ID', 'Employee', 'Period start', 'Period end', 'Basic salary', 'Allowances', 'Bonus', 'Gross', 'Unpaid leave deduction', 'Attendance deduction', 'Configured statutory deductions', 'Total deductions', 'Net', 'Status'])
+        for row in rows.order_by('period__start_date', 'employee__employee_id'):
+            writer.writerow([row.employee.employee_id, f'{row.employee.first_name} {row.employee.last_name}'.strip(), row.period.start_date, row.period.end_date, row.basic_salary, row.total_allowances, row.total_bonuses, row.gross_salary, row.unpaid_leave_deduction, row.attendance_deduction, row.statutory_deductions, row.total_deductions, row.net_salary, row.status])
+    elif kind == 'leaves':
+        rows = LeaveRequest.objects.select_related('employee', 'employee__user', 'reviewer')
+        if not staff:
+            rows = rows.filter(employee=own_employee)
+        writer.writerow(['Employee ID', 'Employee', 'Type', 'Start date', 'End date', 'Day part', 'Status', 'Reason', 'Reviewer', 'Review remarks'])
+        for row in rows.order_by('start_date', 'employee__employee_id'):
+            writer.writerow([row.employee.employee_id, f'{row.employee.first_name} {row.employee.last_name}'.strip(), row.leave_type, row.start_date, row.end_date, row.day_part, row.status, row.reason, row.reviewer.get_username() if row.reviewer_id else '', row.review_remarks])
+    elif kind == 'appraisals':
+        rows = Appraisal.objects.select_related('employee', 'employee__user', 'decided_by')
+        writer.writerow(['Employee ID', 'Employee', 'Period', 'Current salary', 'Expected hike %', 'Expected revised salary', 'Approved hike %', 'Approved revised salary', 'Rating', 'Decision', 'Hold reason code', 'Effective date', 'Approver', 'Remarks'])
+        for row in rows.order_by('appraisal_date', 'employee__employee_id'):
+            writer.writerow([row.employee.employee_id, f'{row.employee.first_name} {row.employee.last_name}'.strip(), row.appraisal_period, row.current_salary, row.hike_percentage, row.revised_salary, row.approved_hike_percentage or '', row.approved_revised_salary or '', row.performance_rating, row.decision, row.hold_reason_code, row.effective_date, row.decided_by.get_username() if row.decided_by_id else '', row.decision_remarks])
+    elif kind == 'salary_history':
+        rows = SalaryHistory.objects.select_related('employee', 'employee__user')
+        if not staff:
+            rows = rows.filter(employee=own_employee)
+        writer.writerow(['Employee ID', 'Employee', 'Effective from', 'Base salary', 'Source', 'Remarks'])
+        for row in rows.order_by('employee__employee_id', 'effective_from'):
+            writer.writerow([row.employee.employee_id, f'{row.employee.first_name} {row.employee.last_name}'.strip(), row.effective_from, row.base_salary, 'Appraisal' if row.source_appraisal_id else 'Initial', row.remarks])
+    else:
+        rows = Employee.objects.filter(employment_status=Employee.EmploymentStatus.ACTIVE).values('department__name').annotate(employee_count=Count('id')).order_by('department__name')
+        writer.writerow(['Department', 'Active employees'])
+        for row in rows:
+            writer.writerow([row['department__name'] or 'Unassigned', row['employee_count']])
+    if export_format == 'xlsx':
+        xlsx = _xlsx_from_csv_text(response.content.decode('utf-8-sig'))
+        workbook_response = HttpResponse(xlsx, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        workbook_response['Content-Disposition'] = f'attachment; filename="paywise-{kind}-{timezone.localdate().isoformat()}.xlsx"'
+        return workbook_response
+    return response

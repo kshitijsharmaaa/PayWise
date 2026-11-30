@@ -10,12 +10,66 @@ from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import serializers, status
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 
 
 logger = logging.getLogger(__name__)
+
+
+class PayWiseTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Accept username or email while keeping authentication failures generic."""
+
+    username_or_email = serializers.CharField(required=False, write_only=True)
+    username = serializers.CharField(required=False, write_only=True)
+    default_error_messages = {
+        **TokenObtainPairSerializer.default_error_messages,
+        'no_active_account': 'Invalid username/email or password.',
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields[self.username_field].required = False
+        self.fields['password'].required = False
+
+    def validate(self, attrs):
+        identity = (attrs.pop('username_or_email', None) or attrs.pop('username', '')).strip()
+        if not identity or not attrs.get('password'):
+            raise AuthenticationFailed('Invalid username/email or password.')
+
+        if '@' in identity:
+            user = get_user_model()._default_manager.filter(email__iexact=identity).first()
+            identity = user.get_username() if user else identity
+
+        attrs[self.username_field] = identity
+        return super().validate(attrs)
+
+
+class PayWiseTokenObtainPairView(TokenObtainPairView):
+    serializer_class = PayWiseTokenObtainPairSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        refresh = request.data.get('refresh')
+        if not refresh:
+            raise serializers.ValidationError({'refresh': 'Refresh token is required.'})
+        try:
+            RefreshToken(refresh).blacklist()
+        except TokenError as exc:
+            raise serializers.ValidationError({'refresh': 'Refresh token is invalid or expired.'}) from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
@@ -32,6 +86,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 class PasswordResetRequestView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset'
 
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
@@ -84,6 +140,8 @@ class PasswordResetRequestView(APIView):
 class PasswordResetConfirmView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset'
 
     invalid_token_message = 'This password reset link is invalid or has expired. Request a new link.'
 

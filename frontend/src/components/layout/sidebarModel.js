@@ -3,7 +3,7 @@ function countBadge(value, suffix = '') {
   return Number.isInteger(count) && count >= 0 ? `${count}${suffix}` : null;
 }
 
-export function sidebarNavigation(canManage) {
+export function sidebarNavigation(canManage, canReviewLeave = canManage, canReviewAppraisals = canManage) {
   const groups = [
     { group: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard' }] },
     {
@@ -16,7 +16,7 @@ export function sidebarNavigation(canManage) {
       group: 'Time & Attendance',
       items: [
         { id: 'attendance', label: 'Attendance' },
-        { id: 'leaves', label: canManage ? 'Leave Requests' : 'My Leave' },
+        { id: 'leaves', label: canReviewLeave ? 'Leave Requests' : 'My Leave' },
       ],
     },
     {
@@ -24,7 +24,7 @@ export function sidebarNavigation(canManage) {
       items: [
         { id: 'salaries', label: 'Salary Components' },
         { id: 'salary-history', label: canManage ? 'Salary History' : 'My Salary History' },
-        ...(canManage ? [{ id: 'appraisals', label: 'Appraisals & Hikes' }] : []),
+        ...(canReviewAppraisals ? [{ id: 'appraisals', label: 'Appraisals & Hikes' }] : []),
         { id: 'payroll', label: canManage ? 'Payroll Processing' : 'My Payroll' },
         { id: 'payslips', label: 'Employee Payslips' },
       ],
@@ -40,6 +40,8 @@ export function sidebarNavigation(canManage) {
 
 export function buildSidebarModel({ identity, departmentName, report, loading = false, error = '' }) {
   const canManage = identity?.can_manage === true;
+  const canReviewLeave = identity?.can_review_leave === true || canManage;
+  const canReviewAppraisals = identity?.can_review_appraisals === true || canManage;
   const profile = identity?.profile || null;
   const apiUser = identity?.user || {};
   const name = [profile?.first_name || apiUser.first_name, profile?.last_name || apiUser.last_name]
@@ -54,13 +56,13 @@ export function buildSidebarModel({ identity, departmentName, report, loading = 
     name: loading ? 'Loading profile…' : name || (error ? 'Profile unavailable' : 'Signed-in account'),
     employeeId: profile?.employee_id || '',
     department: departmentName || '',
-    role: loading ? 'Loading' : canManage ? 'HR / Administrator' : profile ? 'Employee' : 'Account',
-    groups: sidebarNavigation(canManage).map((group) => ({
+    role: loading ? 'Loading' : canManage ? 'HR / Administrator' : canReviewLeave ? 'Reporting Manager' : profile ? 'Employee' : 'Account',
+    groups: sidebarNavigation(canManage, canReviewLeave, canReviewAppraisals).map((group) => ({
       ...group,
       items: group.items.map((item) => ({
         ...item,
         ...(canManage && item.id === 'employees' && employeeCount !== null ? { badge: employeeCount } : {}),
-        ...(canManage && item.id === 'leaves' && pendingCount !== null ? { badge: pendingCount, badgeVariant: 'warning' } : {}),
+        ...(canReviewLeave && item.id === 'leaves' && pendingCount !== null ? { badge: pendingCount, badgeVariant: 'warning' } : {}),
       })),
     })),
   };

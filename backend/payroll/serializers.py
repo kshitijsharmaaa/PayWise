@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import PayrollAdjustment, PayrollPeriod, PayrollRecord
+from .models import PayrollAdjustment, PayrollDeductionRule, PayrollDeductionSnapshot, PayrollPeriod, PayrollRecord
 
 
 class ModelValidationMixin:
@@ -53,6 +53,12 @@ class PayrollAdjustmentSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class PayrollDeductionSnapshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayrollDeductionSnapshot
+        fields = ['id', 'rule_code', 'rule_name', 'amount']
+
+
 class PayrollRecordSerializer(ModelValidationMixin, serializers.ModelSerializer):
     basic_salary = serializers.DecimalField(
         max_digits=14,
@@ -60,18 +66,25 @@ class PayrollRecordSerializer(ModelValidationMixin, serializers.ModelSerializer)
         min_value=0,
         required=False,
     )
+    deduction_snapshots = PayrollDeductionSnapshotSerializer(many=True, read_only=True)
 
     class Meta:
         model = PayrollRecord
         fields = [
             'id', 'employee', 'period', 'basic_salary', 'total_allowances',
             'total_bonuses', 'gross_salary', 'total_deductions', 'net_salary',
+            'unpaid_leave_deduction',
+            'statutory_deductions', 'deduction_snapshots',
+            'attendance_deduction',
             'status', 'processed_by', 'processed_at', 'approved_by', 'approved_at',
             'paid_by', 'paid_at', 'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'total_allowances', 'total_bonuses', 'gross_salary',
             'total_deductions', 'net_salary', 'status', 'processed_by',
+            'unpaid_leave_deduction',
+            'statutory_deductions', 'deduction_snapshots',
+            'attendance_deduction',
             'processed_at', 'approved_by', 'approved_at', 'paid_by', 'paid_at',
             'created_at', 'updated_at',
         ]
@@ -123,5 +136,23 @@ class PayrollRecordSerializer(ModelValidationMixin, serializers.ModelSerializer)
                     raise serializers.ValidationError({
                         'basic_salary': 'Basic salary cannot be lower than current deductions.',
                     })
+        self.validate_model(instance)
+        return attrs
+
+
+class PayrollDeductionRuleSerializer(ModelValidationMixin, serializers.ModelSerializer):
+    class Meta:
+        model = PayrollDeductionRule
+        fields = [
+            'id', 'code', 'name', 'method', 'rate', 'salary_base', 'minimum_salary',
+            'maximum_salary', 'cap_amount', 'eligible_employment_types', 'effective_from',
+            'effective_to', 'is_active', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        instance = self.instance or PayrollDeductionRule()
+        for field, value in attrs.items():
+            setattr(instance, field, value)
         self.validate_model(instance)
         return attrs

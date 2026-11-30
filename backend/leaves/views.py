@@ -3,14 +3,15 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.permissions import BasePermission, IsAdminUser
 from django.db.models import Q
 from django.db import transaction
 from django.utils.dateparse import parse_date
 
 from employees.models import Employee
-from .models import LeaveRequest
+from .models import CompanyHoliday, LeaveBalance, LeavePolicy, LeaveRequest
 from .permissions import LeaveRequestPermission, is_staff_user
-from .serializers import LeaveRequestSerializer
+from .serializers import CompanyHolidaySerializer, LeaveBalanceSerializer, LeavePolicySerializer, LeaveRequestSerializer
 from .services import LeaveReviewError, ensure_no_leave_overlap, review_leave_request
 
 
@@ -27,7 +28,10 @@ class LeaveRequestViewSet(ModelViewSet):
             'reviewer',
         )
         if not is_staff_user(self.request.user):
-            queryset = queryset.filter(employee__user_id=self.request.user.pk)
+            queryset = queryset.filter(
+                Q(employee__user_id=self.request.user.pk)
+                | Q(employee__reporting_manager__user=self.request.user)
+            )
         params = self.request.query_params
         search = params.get('search', '').strip()
         if search:
@@ -55,6 +59,7 @@ class LeaveRequestViewSet(ModelViewSet):
         if start and end and parsed_end < parsed_start:
             raise ValidationError({'end_date': 'End filter date cannot precede start filter date.'})
         return queryset
+
 
     def perform_create(self, serializer):
         try:
@@ -108,3 +113,56 @@ class LeaveRequestViewSet(ModelViewSet):
     @action(detail=True, methods=['post'])
     def reject(self, request, *args, **kwargs):
         return self._review(request, LeaveRequest.Status.REJECTED)
+
+
+class LeavePolicyViewSet(ModelViewSet):
+    queryset = LeavePolicy.objects.all()
+    serializer_class = LeavePolicySerializer
+    permission_classes = [IsAdminUser]
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
+
+class CompanyHolidayViewSet(ModelViewSet):
+    queryset = CompanyHoliday.objects.all()
+    serializer_class = CompanyHolidaySerializer
+    permission_classes = [IsAdminUser]
+    http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
+
+
+class LeaveBalancePermission(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and (
+            request.method in {'GET', 'HEAD', 'OPTIONS'} or is_staff_user(request.user)
+        ))
+
+
+class LeaveBalanceViewSet(ModelViewSet):
+    serializer_class = LeaveBalanceSerializer
+    permission_classes = [LeaveBalancePermission]
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        queryset = LeaveBalance.objects.select_related('employee')
+        if not is_staff_user(self.request.user):
+            queryset = queryset.filter(
+                Q(employee__user=self.request.user)
+                | Q(employee__reporting_manager__user=self.request.user)
+            )
+        year = self.request.query_params.get('year')
+        if year:
+            try:
+                year = int(year)
+            except ValueError as exc:
+                raise ValidationError({'year': 'Enter a calendar year.'}) from exc
+            queryset = queryset.filter(year=year)
+        return queryset
+
+    def perform_create(self, serializer):
+        if not is_staff_user(self.request.user):
+            raise PermissionDenied('Only HR staff may assign leave balances.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        if not is_staff_user(self.request.user):
+            raise PermissionDenied('Only HR staff may update leave balances.')
+        serializer.save()

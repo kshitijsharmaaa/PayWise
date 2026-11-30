@@ -3,15 +3,16 @@ import {
   Menu,
   Search,
   Bell,
-  Plus
+  Plus,
+  LogOut,
 } from 'lucide-react';
 
-export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, identity, profileLoading, profileError }) {
+export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, onLogout, identity, profileLoading, profileError }) {
   const profile = identity?.profile;
   const user = identity?.user || {};
   const name = [profile?.first_name || user.first_name, profile?.last_name || user.last_name].filter(Boolean).join(' ').trim()
     || user.username || (profileLoading ? 'Loading profile…' : profileError ? 'Profile unavailable' : 'Signed-in account');
-  const role = profileLoading ? 'Loading' : identity?.can_manage ? 'HR / Administrator' : profile ? 'Employee' : 'Account';
+  const role = profileLoading ? 'Loading' : identity?.can_manage ? 'HR / Administrator' : identity?.can_review_leave ? 'Reporting Manager' : profile ? 'Employee' : 'Account';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
   const getTabTitle = (tab) => {
     const titles = {
@@ -53,6 +54,7 @@ export default function TopNavbar({ onMenuClick, currentTab, onQuickAction, iden
 
       {/* Right side controls */}
       <div className="paywise-topbar__actions flex items-center gap-3 min-w-0">
+        <button type="button" onClick={onLogout} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white" aria-label="Sign out"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Sign out</span></button>
         {/* Search Bar */}
         <div className="paywise-topbar__search relative hidden md:block w-48 lg:w-64 min-w-0">
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />

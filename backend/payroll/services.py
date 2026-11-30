@@ -7,7 +7,7 @@ until the business supplies those policies. One-off bonuses and deductions are
 entered separately as PayrollAdjustment rows for auditability.
 """
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import transaction
 from django.db.models import Q
@@ -16,7 +16,7 @@ from django.utils import timezone
 from salary_components.models import SalaryComponent
 from employees.permissions import is_hr_or_admin
 
-from .models import PayrollAdjustment, PayrollRecord
+from .models import PayrollAdjustment, PayrollDeductionRule, PayrollDeductionSnapshot, PayrollRecord
 
 
 class PayrollWorkflowError(Exception):
@@ -25,6 +25,88 @@ class PayrollWorkflowError(Exception):
 
 class PayrollAuthorizationError(PayrollWorkflowError):
     """Raised when a non-staff actor invokes a protected payroll service."""
+
+
+def calculate_unpaid_leave_deduction(record):
+    from datetime import date
+    from types import SimpleNamespace
+    from calendar import monthrange
+    from leaves.models import LeaveRequest
+    from leaves.services import count_working_leave_days, effective_leave_policy
+
+    period = record.period
+    policy = effective_leave_policy(period.start_date)
+    unpaid = LeaveRequest.objects.filter(
+        employee_id=record.employee_id, status=LeaveRequest.Status.APPROVED,
+        leave_type=LeaveRequest.LeaveType.UNPAID,
+        start_date__lte=period.end_date, end_date__gte=period.start_date,
+    )
+    days = Decimal('0.00')
+    for leave in unpaid:
+        clipped = SimpleNamespace(
+            start_date=max(leave.start_date, period.start_date),
+            end_date=min(leave.end_date, period.end_date),
+            day_part=leave.day_part,
+        )
+        days += Decimal(str(count_working_leave_days(clipped)))
+    if days <= 0:
+        return Decimal('0.00')
+    if policy and policy.unpaid_leave_divisor == 'calendar_days':
+        divisor = Decimal((period.end_date - period.start_date).days + 1)
+    else:
+        divisor = Decimal(str(count_working_leave_days(SimpleNamespace(
+            start_date=period.start_date, end_date=period.end_date, day_part=LeaveRequest.DayPart.FULL,
+        ))))
+    if divisor <= 0:
+        return Decimal('0.00')
+    daily_rate = (record.basic_salary / divisor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return (daily_rate * days).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def calculate_attendance_deduction(record):
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from attendance.models import Attendance
+    from leaves.models import LeaveRequest
+    from leaves.services import count_working_leave_days, effective_leave_policy, is_working_day
+
+    policy = effective_leave_policy(record.period.start_date)
+    if not policy or not policy.deduct_attendance_absence:
+        return Decimal('0.00')
+    approved_leaves = LeaveRequest.objects.filter(
+        employee_id=record.employee_id, status=LeaveRequest.Status.APPROVED,
+        start_date__lte=record.period.end_date, end_date__gte=record.period.start_date,
+    )
+    covered_dates = set()
+    for leave in approved_leaves:
+        current = max(leave.start_date, record.period.start_date)
+        stop = min(leave.end_date, record.period.end_date)
+        while current <= stop:
+            covered_dates.add(current)
+            current += timedelta(days=1)
+    attendance = Attendance.objects.filter(
+        employee_id=record.employee_id,
+        attendance_date__range=(record.period.start_date, record.period.end_date),
+        status__in=[Attendance.Status.ABSENT, Attendance.Status.HALF_DAY],
+    )
+    units = Decimal('0.00')
+    for row in attendance:
+        if row.attendance_date not in covered_dates and is_working_day(row.attendance_date):
+            units += Decimal('1.00') if row.status == Attendance.Status.ABSENT else Decimal('0.50')
+    if not units:
+        return Decimal('0.00')
+    if policy.unpaid_leave_divisor == 'calendar_days':
+        divisor = Decimal((record.period.end_date - record.period.start_date).days + 1)
+    else:
+        divisor = Decimal(str(count_working_leave_days(SimpleNamespace(
+            start_date=record.period.start_date,
+            end_date=record.period.end_date,
+            day_part=LeaveRequest.DayPart.FULL,
+        ))))
+    if divisor <= 0:
+        return Decimal('0.00')
+    daily_rate = (record.basic_salary / divisor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return (daily_rate * units).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
 def _require_staff(actor):
@@ -132,7 +214,36 @@ def process_payroll(record_id, actor):
         Decimal('0.00'),
     )
     gross = record.basic_salary + allowances + bonuses
-    deductions = component_deductions + additional_deductions
+    unpaid_leave_deduction = calculate_unpaid_leave_deduction(record)
+    attendance_deduction = calculate_attendance_deduction(record)
+    employee = record.employee
+    effective_rules = PayrollDeductionRule.objects.filter(
+        is_active=True, effective_from__lte=record.period.start_date,
+    ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=record.period.start_date)).order_by('code')
+    applicable_rules = {}
+    for rule in effective_rules.order_by('code', '-effective_from'):
+        applicable_rules.setdefault(rule.code, rule)
+    snapshots = []
+    statutory_total = Decimal('0.00')
+    for rule in applicable_rules.values():
+        eligible_types = rule.eligible_employment_types
+        if eligible_types and employee.employment_type not in eligible_types:
+            continue
+        base = record.basic_salary if rule.salary_base == PayrollDeductionRule.SalaryBase.BASIC else gross
+        if rule.minimum_salary is not None and base < rule.minimum_salary:
+            continue
+        if rule.maximum_salary is not None and base > rule.maximum_salary:
+            continue
+        amount = (base * rule.rate / Decimal('100')) if rule.method == PayrollDeductionRule.Method.PERCENTAGE else rule.rate
+        if rule.cap_amount is not None:
+            amount = min(amount, rule.cap_amount)
+        amount = amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        if amount:
+            statutory_total += amount
+            snapshots.append(PayrollDeductionSnapshot(
+                payroll_record=record, rule_code=rule.code, rule_name=rule.name, amount=amount,
+            ))
+    deductions = component_deductions + additional_deductions + unpaid_leave_deduction + statutory_total + attendance_deduction
     net = gross - deductions
     if net < 0:
         raise PayrollWorkflowError('Total deductions cannot exceed gross salary.')
@@ -141,14 +252,21 @@ def process_payroll(record_id, actor):
     record.total_bonuses = bonuses
     record.gross_salary = gross
     record.total_deductions = deductions
+    record.unpaid_leave_deduction = unpaid_leave_deduction
+    record.statutory_deductions = statutory_total
+    record.attendance_deduction = attendance_deduction
     record.net_salary = net
     record.status = PayrollRecord.Status.PROCESSED
     record.processed_by = actor
     record.processed_at = timezone.now()
     record.save(update_fields=[
         'basic_salary', 'total_allowances', 'total_bonuses', 'gross_salary', 'total_deductions',
-        'net_salary', 'status', 'processed_by', 'processed_at', 'updated_at',
+        'net_salary', 'unpaid_leave_deduction', 'status', 'processed_by', 'processed_at', 'updated_at',
+        'statutory_deductions',
+        'attendance_deduction',
     ])
+    PayrollDeductionSnapshot.objects.filter(payroll_record=record).delete()
+    PayrollDeductionSnapshot.objects.bulk_create(snapshots)
     return record
 
 

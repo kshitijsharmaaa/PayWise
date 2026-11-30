@@ -1,5 +1,7 @@
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
+from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -66,6 +68,30 @@ class ReportsOverviewApiTests(TestCase):
         self.client.force_authenticate(self.no_profile_user)
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_csv_export_returns_real_scoped_payroll_rows(self):
+        period = self.make_period()
+        self.make_payroll(self.employee, period, PayrollRecord.Status.PAID, '40000.00', '0.00', '100.00')
+        self.make_payroll(self.other_employee, period, PayrollRecord.Status.PAID, '70000.00', '0.00', '200.00')
+        export_url = reverse('reports-export')
+        self.client.force_authenticate(self.employee_user)
+        response = self.client.get(export_url, {'type': 'payroll'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.content.decode('utf-8-sig')
+        self.assertIn('RPT-001', body)
+        self.assertNotIn('RPT-002', body)
+        self.assertIn('Unpaid leave deduction', body)
+
+    def test_excel_export_is_a_valid_openxml_workbook(self):
+        period = self.make_period()
+        self.make_payroll(self.employee, period, PayrollRecord.Status.PAID, '40000.00', '0.00', '100.00')
+        self.client.force_authenticate(self.hr)
+        response = self.client.get(reverse('reports-export-xlsx'), {'type': 'payroll'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        with ZipFile(BytesIO(response.content)) as workbook:
+            self.assertIn('xl/worksheets/sheet1.xml', workbook.namelist())
+            self.assertIsNone(workbook.testzip())
+
     def test_empty_datasets_return_zero_values(self):
         self.client.force_authenticate(self.hr)
         response = self.client.get(self.url)
@@ -96,7 +122,7 @@ class ReportsOverviewApiTests(TestCase):
         self.assertEqual(response.data['employee_count'], 1)
         self.assertEqual(response.data['attendance']['total_records'], 1)
         self.assertEqual(response.data['leave']['total_requests'], 1)
-        self.assertEqual(response.data['leave']['approved_days'], 1)
+        self.assertEqual(response.data['leave']['approved_days'], 0.0)
 
     def test_payroll_summary_uses_only_final_backend_values_and_respects_period_department(self):
         first_period = self.make_period()
@@ -132,6 +158,7 @@ class ReportsOverviewApiTests(TestCase):
             employee=self.employee, appraisal_period='FY26', current_salary=Decimal('40000.00'),
             performance_rating=Decimal('4.00'), hike_percentage=Decimal('10.00'),
             hike_amount=Decimal('4000.00'), revised_salary=Decimal('44000.00'),
+            approved_hike_percentage=Decimal('10.00'), approved_revised_salary=Decimal('44000.00'),
             decision=Appraisal.Decision.APPROVED, appraisal_date='2026-01-01', effective_date='2026-02-01',
             created_by=self.hr, decided_by=self.hr, decided_at=timezone.now(),
         )
@@ -173,6 +200,7 @@ class ReportsOverviewApiTests(TestCase):
             employee=self.employee, appraisal_period='FY25', current_salary=Decimal('40000.00'),
             performance_rating=Decimal('4.00'), hike_percentage=Decimal('10.00'),
             hike_amount=Decimal('4000.00'), revised_salary=Decimal('44000.00'),
+            approved_hike_percentage=Decimal('10.00'), approved_revised_salary=Decimal('44000.00'),
             decision=Appraisal.Decision.APPROVED, appraisal_date='2025-12-01', effective_date='2026-01-01',
             created_by=self.hr, decided_by=self.hr, decided_at=timezone.now(),
         )

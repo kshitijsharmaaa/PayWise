@@ -7,12 +7,46 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.sqlite3
+*.sqlite
+*.db
+*.sqlite3-journal
+*.sqlite-journal
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
 staticfiles/
 *.log
+logs/
+/backups/
+*.dump
+*.sql
+*.backup
+*.bak
+
+# Temporary files, editor swap files, and office lock files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+~$*
+
+# Local exports and confidential employee/payroll data
+/data/
+/private_data/
+/employee_data/
+/employee-data/
+/payroll_exports/
+/payslips/
+*.csv
+*.xls
+*.xlsx
+
+# Private signing keys and certificates
+*.pem
+*.p12
+*.pfx
 
 # Node & Frontend
 node_modules/

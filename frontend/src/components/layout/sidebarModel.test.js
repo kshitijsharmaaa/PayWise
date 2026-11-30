@@ -34,6 +34,14 @@ test('employee navigation hides HR-only management actions and organization badg
   assert.equal(model.role, 'Employee');
 });
 
+test('reporting managers receive leave and appraisal review sections without HR settings', () => {
+  const model = buildSidebarModel({ identity: { can_manage: false, can_review_leave: true, can_review_appraisals: true, profile: { employee_id: 'PW-M1' } } });
+  assert.ok(itemIds(model).includes('appraisals'));
+  assert.equal(itemById(model, 'leaves').label, 'Leave Requests');
+  assert.equal(itemIds(model).includes('settings'), false);
+  assert.equal(model.role, 'Reporting Manager');
+});
+
 test('loading, missing profile, and API failure never imply management access', () => {
   const loading = buildSidebarModel({ loading: true });
   assert.equal(loading.name, 'Loading profile…');

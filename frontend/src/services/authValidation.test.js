@@ -10,21 +10,21 @@ import {
 
 test('login validation reports both required fields separately', () => {
   assert.deepEqual(validateLoginFields('', ''), {
-    username: 'Username is required.',
+    username: 'Username or email is required.',
     password: 'Password is required.',
   });
 });
 
 test('login validation catches a whitespace-only username and empty password', () => {
   assert.deepEqual(validateLoginFields('  ', ''), {
-    username: 'Username is required.',
+    username: 'Username or email is required.',
     password: 'Password is required.',
   });
   assert.deepEqual(validateLoginFields('paywise-user', ''), {
     password: 'Password is required.',
   });
   assert.deepEqual(validateLoginFields('', 'secret'), {
-    username: 'Username is required.',
+    username: 'Username or email is required.',
   });
 });
 
@@ -36,7 +36,7 @@ test('login trims username whitespace without changing the password', () => {
 });
 
 test('all credential failures use the same generic message', () => {
-  const message = 'Invalid username or password.';
+  const message = 'Invalid username/email or password.';
   assert.equal(getLoginFailureMessage({ response: { status: 401 } }), message);
   assert.equal(getLoginFailureMessage({ response: { status: 400 } }), message);
 });

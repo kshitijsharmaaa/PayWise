@@ -13,13 +13,20 @@ class AppraisalDecisionHistorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AppraisalDecisionHistory
-        fields = ['id', 'previous_decision', 'decision', 'actor', 'actor_name', 'hold_reason', 'remarks', 'created_at']
+        fields = ['id', 'previous_decision', 'decision', 'actor', 'actor_name', 'hold_reason_code', 'hold_reason', 'remarks', 'created_at']
 
 
 class AppraisalSerializer(serializers.ModelSerializer):
+    expected_hike_percentage = serializers.DecimalField(
+        source='hike_percentage', max_digits=5, decimal_places=2, min_value=Decimal('0.00'), max_value=Decimal('100.00'), required=False,
+    )
+    expected_revised_salary = serializers.DecimalField(
+        source='revised_salary', max_digits=14, decimal_places=2, read_only=True,
+    )
     employee = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all())
     employee_id = serializers.CharField(source='employee.employee_id', read_only=True)
     employee_name = serializers.SerializerMethodField()
+    decided_by_name = serializers.SerializerMethodField()
     department = serializers.CharField(source='employee.department.name', read_only=True)
     designation = serializers.CharField(source='employee.designation.title', read_only=True)
     decision_history = AppraisalDecisionHistorySerializer(many=True, read_only=True)
@@ -29,14 +36,21 @@ class AppraisalSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'employee', 'employee_id', 'employee_name', 'department', 'designation',
             'appraisal_period', 'current_salary', 'performance_rating', 'hike_percentage',
-            'hike_amount', 'revised_salary', 'appraisal_remarks', 'decision', 'hold_reason',
-            'decision_remarks', 'appraisal_date', 'effective_date', 'created_by', 'decided_by',
+            'expected_hike_percentage', 'hike_amount', 'revised_salary', 'expected_revised_salary',
+            'approved_hike_percentage', 'approved_revised_salary', 'appraisal_remarks', 'decision',
+            'hold_reason_code', 'hold_reason',
+            'decision_remarks', 'appraisal_date', 'effective_date', 'created_by', 'decided_by', 'decided_by_name',
             'decided_at', 'decision_history', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'hike_amount', 'revised_salary', 'decision', 'hold_reason', 'decision_remarks', 'created_by', 'decided_by', 'decided_at', 'decision_history', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'hike_amount', 'revised_salary', 'expected_revised_salary', 'approved_hike_percentage', 'approved_revised_salary', 'decision', 'hold_reason_code', 'hold_reason', 'decision_remarks', 'created_by', 'decided_by', 'decided_at', 'decision_history', 'created_at', 'updated_at']
 
     def get_employee_name(self, obj):
         return f'{obj.employee.first_name} {obj.employee.last_name}'.strip()
+
+    def get_decided_by_name(self, obj):
+        if not obj.decided_by_id:
+            return None
+        return obj.decided_by.get_full_name().strip() or obj.decided_by.get_username()
 
     def validate_appraisal_period(self, value):
         value = value.strip()
@@ -82,6 +96,10 @@ class AppraisalSerializer(serializers.ModelSerializer):
 
 class AppraisalDecisionSerializer(serializers.Serializer):
     decision = serializers.ChoiceField(choices=Appraisal.Decision.choices)
+    approved_hike_percentage = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=Decimal('0.00'), max_value=Decimal('100.00'), required=False,
+    )
+    hold_reason_code = serializers.ChoiceField(choices=Appraisal.HoldReason.choices, required=False)
     hold_reason = serializers.CharField(required=False, allow_blank=True)
     decision_remarks = serializers.CharField(required=False, allow_blank=True)
 

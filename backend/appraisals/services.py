@@ -13,6 +13,15 @@ CENT = Decimal('0.01')
 MAX_SALARY = Decimal('999999999999.99')
 
 
+def can_manage_appraisal(actor, employee):
+    if is_hr_or_admin(actor):
+        return True
+    return bool(
+        actor and actor.is_authenticated
+        and Employee.objects.filter(pk=employee.pk, reporting_manager__user=actor).exists()
+    )
+
+
 def calculate_hike(current_salary, hike_percentage):
     salary = Decimal(str(current_salary))
     percentage = Decimal(str(hike_percentage))
@@ -79,8 +88,8 @@ def create_initial_salary(*, actor, employee_id, base_salary, effective_from, re
 
 @transaction.atomic
 def create_appraisal(*, actor, values):
-    if not is_hr_or_admin(actor):
-        raise PermissionError('Only HR staff or administrators may create appraisals.')
+    if not can_manage_appraisal(actor, values['employee']):
+        raise PermissionError('Only HR staff, administrators, or the employee’s reporting manager may create appraisals.')
     employee = Employee.objects.select_for_update().get(pk=values['employee'].pk)
     salary = values['current_salary']
     known_salary = current_salary_as_of(employee, values['appraisal_date'])
@@ -106,23 +115,38 @@ def create_appraisal(*, actor, values):
 
 
 @transaction.atomic
-def decide_appraisal(*, appraisal_id, actor, decision, hold_reason='', remarks=''):
-    if not is_hr_or_admin(actor):
-        raise PermissionError('Only HR staff or administrators may decide appraisals.')
+def decide_appraisal(
+    *, appraisal_id, actor, decision, hold_reason_code='', hold_reason='',
+    approved_hike_percentage=None, remarks='',
+):
     appraisal = Appraisal.objects.select_for_update().select_related('employee').get(pk=appraisal_id)
+    if not can_manage_appraisal(actor, appraisal.employee):
+        raise PermissionError('Only HR staff, administrators, or the employee’s reporting manager may decide appraisals.')
     if appraisal.decision in {Appraisal.Decision.APPROVED, Appraisal.Decision.REJECTED}:
         raise ValueError('This appraisal has already received a final decision.')
-    if decision not in {Appraisal.Decision.PENDING, Appraisal.Decision.APPROVED, Appraisal.Decision.REJECTED, Appraisal.Decision.ON_HOLD}:
+    if decision not in {
+        Appraisal.Decision.PENDING,
+        Appraisal.Decision.UNDER_REVIEW,
+        Appraisal.Decision.APPROVED,
+        Appraisal.Decision.REJECTED,
+        Appraisal.Decision.ON_HOLD,
+    }:
         raise ValueError('Choose a valid appraisal decision.')
-    if appraisal.decision == Appraisal.Decision.PENDING and decision == Appraisal.Decision.PENDING:
-        raise ValueError('This appraisal is already pending.')
-    if decision == Appraisal.Decision.ON_HOLD and not hold_reason.strip():
-        raise ValueError('A hold reason is required when an appraisal is put on hold.')
+    if decision == appraisal.decision:
+        raise ValueError('This appraisal already has that status.')
+    if decision == Appraisal.Decision.ON_HOLD and hold_reason_code not in Appraisal.HoldReason.values:
+        raise ValueError('Choose a hold reason when placing an appraisal on hold.')
     if decision in {Appraisal.Decision.APPROVED, Appraisal.Decision.REJECTED} and not remarks.strip():
         raise ValueError('Decision remarks are required when approving or rejecting an appraisal.')
+    if decision == Appraisal.Decision.APPROVED and approved_hike_percentage is None:
+        raise ValueError('Approved hike percentage is required when approving an appraisal.')
 
     previous = appraisal.decision
     if decision == Appraisal.Decision.APPROVED:
+        _, approved_salary = calculate_hike(
+            appraisal.current_salary,
+            approved_hike_percentage,
+        )
         Employee.objects.select_for_update().get(pk=appraisal.employee_id)
         later_history = SalaryHistory.objects.filter(
             employee=appraisal.employee, effective_from__gte=appraisal.effective_date,
@@ -142,7 +166,7 @@ def decide_appraisal(*, appraisal_id, actor, decision, hold_reason='', remarks='
         try:
             SalaryHistory.objects.create(
                 employee=appraisal.employee,
-                base_salary=appraisal.revised_salary,
+                base_salary=approved_salary,
                 effective_from=appraisal.effective_date,
                 source_appraisal=appraisal,
                 created_by=actor,
@@ -152,16 +176,23 @@ def decide_appraisal(*, appraisal_id, actor, decision, hold_reason='', remarks='
             raise ValueError('A salary change is already scheduled for this employee and effective date.') from exc
 
     appraisal.decision = decision
+    appraisal.hold_reason_code = hold_reason_code if decision == Appraisal.Decision.ON_HOLD else ''
     appraisal.hold_reason = hold_reason.strip() if decision == Appraisal.Decision.ON_HOLD else ''
     appraisal.decision_remarks = remarks.strip()
     appraisal.decided_by = actor
     appraisal.decided_at = timezone.now()
-    appraisal.save(update_fields=['decision', 'hold_reason', 'decision_remarks', 'decided_by', 'decided_at', 'updated_at'])
+    update_fields = ['decision', 'hold_reason_code', 'hold_reason', 'decision_remarks', 'decided_by', 'decided_at', 'updated_at']
+    if decision == Appraisal.Decision.APPROVED:
+        appraisal.approved_hike_percentage = approved_hike_percentage
+        appraisal.approved_revised_salary = approved_salary
+        update_fields.extend(['approved_hike_percentage', 'approved_revised_salary'])
+    appraisal.save(update_fields=update_fields)
     AppraisalDecisionHistory.objects.create(
         appraisal=appraisal,
         previous_decision=previous,
         decision=decision,
         actor=actor,
+        hold_reason_code=appraisal.hold_reason_code,
         hold_reason=appraisal.hold_reason,
         remarks=appraisal.decision_remarks,
     )

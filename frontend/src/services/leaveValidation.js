@@ -11,6 +11,7 @@ export function validateLeaveApplication(form) {
   if (!form.start_date) errors.start_date = 'Start date is required.';
   if (!form.end_date) errors.end_date = 'End date is required.';
   else if (form.start_date && form.end_date < form.start_date) errors.end_date = 'End date cannot be before the start date.';
+  if (form.day_part && form.day_part !== 'full' && form.start_date && form.start_date !== form.end_date) errors.end_date = 'Half-day leave must apply to one date.';
   if (!form.reason?.trim()) errors.reason = 'Reason for leave is required.';
   return errors;
 }

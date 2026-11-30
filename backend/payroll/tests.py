@@ -1,4 +1,6 @@
 from decimal import Decimal
+from io import BytesIO
+from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -11,8 +13,10 @@ from rest_framework.test import APIClient
 
 from employees.models import Department, Designation, Employee
 from salary_components.models import SalaryComponent
+from leaves.models import LeaveRequest
+from attendance.models import Attendance
 
-from .models import PayrollAdjustment, PayrollPeriod, PayrollRecord
+from .models import PayrollAdjustment, PayrollDeductionRule, PayrollPeriod, PayrollRecord
 from .services import (
     PayrollAuthorizationError,
     PayrollWorkflowError,
@@ -20,6 +24,7 @@ from .services import (
     mark_payroll_paid,
     process_payroll,
 )
+from .payslips import render_payslip_pdf
 
 
 class PayrollModelAndCalculationTests(TestCase):
@@ -72,6 +77,71 @@ class PayrollModelAndCalculationTests(TestCase):
         period = PayrollPeriod(start_date='2026-02-01', end_date='2026-01-31')
         with self.assertRaises(ValidationError):
             period.full_clean()
+
+    def test_approved_unpaid_leave_is_deducted_using_working_day_policy(self):
+        from leaves.models import LeavePolicy
+        LeavePolicy.objects.create(effective_from='2026-01-01', working_weekdays=[0, 1, 2, 3, 4], unpaid_leave_divisor='working_days')
+        period = self.make_period(start_date='2026-02-01', end_date='2026-02-28')
+        leave = LeaveRequest.objects.create(
+            employee=self.employee, leave_type=LeaveRequest.LeaveType.UNPAID,
+            start_date='2026-02-02', end_date='2026-02-03', reason='Personal unpaid leave',
+            status=LeaveRequest.Status.APPROVED, reviewer=self.processor, reviewed_at=timezone.now(),
+        )
+        record = self.make_record(period=period, basic='20000.00')
+        processed = process_payroll(record.pk, self.processor)
+        # February 2026 has 20 configured weekdays, and the request covers two.
+        self.assertEqual(processed.unpaid_leave_deduction, Decimal('2000.00'))
+        self.assertEqual(processed.total_deductions, Decimal('2000.00'))
+        self.assertEqual(processed.net_salary, Decimal('18000.00'))
+
+    def test_effective_dated_configured_deduction_rules_are_eligible_and_snapshotted(self):
+        PayrollDeductionRule.objects.create(
+            code='pf-test', name='Configured retirement deduction', method='percentage', rate='10.0000',
+            salary_base='basic', minimum_salary='1000.00', cap_amount='1500.00',
+            eligible_employment_types=['full_time'], effective_from='2026-01-01',
+        )
+        period = self.make_period(start_date='2026-02-01', end_date='2026-02-28')
+        record = self.make_record(period=period, basic='20000.00')
+        processed = process_payroll(record.pk, self.processor)
+        self.assertEqual(processed.statutory_deductions, Decimal('1500.00'))
+        self.assertEqual(processed.total_deductions, Decimal('1500.00'))
+        snapshot = processed.deduction_snapshots.get()
+        self.assertEqual(snapshot.rule_code, 'pf-test')
+        self.assertEqual(snapshot.amount, Decimal('1500.00'))
+
+    def test_attendance_absence_and_half_day_apply_only_when_policy_enables_it(self):
+        from leaves.models import LeavePolicy
+        LeavePolicy.objects.create(
+            effective_from='2026-01-01', working_weekdays=[0, 1, 2, 3, 4],
+            unpaid_leave_divisor='working_days', deduct_attendance_absence=True,
+        )
+        period = self.make_period(start_date='2026-02-01', end_date='2026-02-28')
+        Attendance.objects.create(employee=self.employee, attendance_date='2026-02-02', status='absent')
+        Attendance.objects.create(employee=self.employee, attendance_date='2026-02-03', status='half_day')
+        Attendance.objects.create(employee=self.employee, attendance_date='2026-02-07', status='absent')
+        record = self.make_record(period=period, basic='20000.00')
+        processed = process_payroll(record.pk, self.processor)
+        self.assertEqual(processed.attendance_deduction, Decimal('1500.00'))
+        self.assertEqual(processed.total_deductions, Decimal('1500.00'))
+
+    def test_finalized_payslip_pdf_uses_actual_payroll_data_and_is_scoped(self):
+        period = self.make_period()
+        record = self.make_record(
+            period=period, basic='25000.00', status=PayrollRecord.Status.APPROVED,
+            processed_by=self.processor, processed_at=timezone.now(),
+            approved_by=self.processor, approved_at=timezone.now(),
+        )
+        self.assertTrue(render_payslip_pdf(record).startswith(b'%PDF-1.4'))
+        client = APIClient(); client.force_authenticate(self.employee_user)
+        response = client.get(reverse('payroll-record-payslip', args=[record.pk]))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response.content.startswith(b'%PDF-1.4'))
+        staff_client = APIClient(); staff_client.force_authenticate(self.processor)
+        archive = staff_client.get(reverse('payroll-period-payslips-zip', args=[period.pk]))
+        self.assertEqual(archive.status_code, status.HTTP_200_OK)
+        with ZipFile(BytesIO(archive.content)) as bundle:
+            self.assertEqual(bundle.namelist(), ['PAY-001-2026-01-01.pdf'])
 
     def test_database_rejects_reversed_period_dates(self):
         with self.assertRaises(IntegrityError), transaction.atomic():

@@ -11,14 +11,14 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
-import warnings
 from pathlib import Path
+from dotenv import load_dotenv
 
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
 # Read security-sensitive settings from the process environment.
@@ -29,17 +29,7 @@ DEBUG = DEBUG_VALUE in {'1', 'true', 'yes', 'on'}
 
 SECRET_KEY = os.environ.get('SECRET_KEY')
 if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured(
-            'SECRET_KEY must be set in the environment when DEBUG is false.'
-        )
-    SECRET_KEY = get_random_secret_key()
-    warnings.warn(
-        'SECRET_KEY is temporary for this local development process. Set SECRET_KEY '
-        'in your environment to keep sessions valid across restarts.',
-        RuntimeWarning,
-        stacklevel=2,
-    )
+    raise ImproperlyConfigured('SECRET_KEY must be set in the environment.')
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -65,6 +55,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     'employees',
     'attendance',
     'leaves',
@@ -97,6 +88,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '5/minute',
+        'password_reset': '5/hour',
+    },
 }
 
 ROOT_URLCONF = 'config.urls'

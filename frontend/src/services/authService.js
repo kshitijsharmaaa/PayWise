@@ -1,9 +1,9 @@
 ﻿import api from './api';
 
 export const authService = {
-  async login(username, password) {
+  async login(usernameOrEmail, password) {
     const response = await api.post('/token/', {
-      username,
+      username_or_email: usernameOrEmail,
       password,
     });
 
@@ -33,8 +33,13 @@ export const authService = {
     return response.data;
   },
 
-  logout() {
+  async logout() {
+    const refresh = localStorage.getItem('paywise_refresh_token');
+    try {
+      if (refresh) await api.post('/token/logout/', { refresh });
+    } finally {
     localStorage.removeItem('paywise_access_token');
     localStorage.removeItem('paywise_refresh_token');
+    }
   },
 };

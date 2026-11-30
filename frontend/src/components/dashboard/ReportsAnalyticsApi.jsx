@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Printer, Users, Wallet, CalendarCheck, BadgeDollarSign } from 'lucide-react';
+import { Printer, Users, Wallet, CalendarCheck, BadgeDollarSign, Download } from 'lucide-react';
 import { formatReportInr, reportViewState } from '../../services/reportService';
 import { useReportsWorkspace } from '../../services/useReportsWorkspace';
+import { reportService } from '../../services/reportApi';
 import { ReportVisualizations } from './ReportVisualizations';
 
 const selectClass = 'block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700';
@@ -18,6 +19,15 @@ export default function ReportsAnalyticsApi() {
   const change = (name, value) => { setFilters((current) => ({ ...current, [name]: value })); workspace.retry(); };
   const employeeScope = report?.scope === 'employee';
 
+  const exportReport = async (type, format = 'csv') => {
+    try {
+      const result = await reportService.exportFile(type, format);
+      const blobUrl = URL.createObjectURL(result.data);
+      const anchor = document.createElement('a'); anchor.href = blobUrl;
+      anchor.download = `paywise-${type}.${format}`; anchor.click(); URL.revokeObjectURL(blobUrl);
+    } catch { /* workspace error state is reserved for the live summary request */ }
+  };
+
   const viewState = reportViewState(workspace);
   if (viewState === 'loading') return <section className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading report data…</section>;
   if (viewState === 'error') return <section className="rounded-xl border border-rose-200 bg-white p-6"><p role="alert" className="text-sm text-rose-700">{workspace.error}</p><button className="mt-3 rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white" onClick={workspace.retry}>Retry</button></section>;
@@ -25,6 +35,7 @@ export default function ReportsAnalyticsApi() {
 
   return <section className="reports-screen space-y-6">
     <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-indigo-500">Intelligence & insights</p><h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{employeeScope ? 'My reports' : 'Reports & analytics'}</h2><p className="mt-1 text-sm text-slate-500">Live summaries from employee, attendance, leave, appraisal, salary component, and payroll records.</p></div><button type="button" onClick={() => window.print()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print / Save as PDF</button></header>
+    <div className="no-print flex flex-wrap gap-2">{(employeeScope ? ['payroll','leaves','salary_history'] : ['payroll','leaves','appraisals','salary_history','departments']).flatMap((type) => ['csv','xlsx'].map((format) => <button key={`${type}-${format}`} type="button" onClick={() => exportReport(type, format)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium capitalize text-slate-700"><Download size={14} />{format.toUpperCase()} · {type.replace('_',' ')}</button>))}</div>
     {workspace.error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{workspace.error}</div>}
     <div className="no-print grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <label className="space-y-1 text-[11px] font-medium text-slate-500">Start date<input className={selectClass} type="date" value={filters.start_date} onChange={(event) => change('start_date', event.target.value)} /></label>

@@ -34,13 +34,17 @@ class EmployeeViewSet(ModelViewSet):
         queryset = super().get_queryset()
         if is_hr_or_admin(self.request.user):
             return queryset
+        if Employee.objects.filter(reporting_manager__user=self.request.user).exists():
+            return queryset.filter(reporting_manager__user=self.request.user)
         return queryset.filter(user_id=self.request.user.pk)
 
     @action(detail=False, methods=['get'], url_path='me')
     def me(self, request):
-        employee = self.get_queryset().filter(user_id=request.user.pk).first()
+        employee = Employee.objects.select_related('department', 'designation').filter(user_id=request.user.pk).first()
         return Response({
             'can_manage': is_hr_or_admin(request.user),
+            'can_review_leave': is_hr_or_admin(request.user) or Employee.objects.filter(reporting_manager__user=request.user).exists(),
+            'can_review_appraisals': is_hr_or_admin(request.user) or Employee.objects.filter(reporting_manager__user=request.user).exists(),
             'profile': EmployeeSerializer(employee).data if employee else None,
             'user': {
                 'first_name': request.user.first_name,

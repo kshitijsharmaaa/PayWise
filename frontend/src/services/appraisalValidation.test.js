@@ -36,9 +36,11 @@ test('appraisal validation requires an existing employee and valid effective dat
   assert.ok(errors.effective_date);
 });
 
-test('appraisal decision validation requires hold and final decision remarks', () => {
-  assert.ok(validateAppraisalDecision({ decision: 'on_hold' }).hold_reason);
-  assert.ok(validateAppraisalDecision({ decision: 'approved' }).decision_remarks);
+test('appraisal decision validation requires coded hold reason and approved hike', () => {
+  assert.ok(validateAppraisalDecision({ decision: 'on_hold' }).hold_reason_code);
+  assert.ok(validateAppraisalDecision({ decision: 'approved', approved_hike_percentage: '' }).approved_hike_percentage);
+  assert.ok(validateAppraisalDecision({ decision: 'approved', approved_hike_percentage: '5' }).decision_remarks);
   assert.ok(validateAppraisalDecision({ decision: 'rejected' }).decision_remarks);
-  assert.deepEqual(validateAppraisalDecision({ decision: 'on_hold', hold_reason: 'Awaiting review' }), {});
+  assert.deepEqual(validateAppraisalDecision({ decision: 'on_hold', hold_reason_code: 'budget_constraints' }), {});
+  assert.deepEqual(validateAppraisalDecision({ decision: 'approved', approved_hike_percentage: '8', decision_remarks: 'Approved' }), {});
 });

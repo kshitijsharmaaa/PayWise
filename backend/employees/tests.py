@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from appraisals.models import SalaryHistory
 from rest_framework import status as http_status
 from rest_framework.test import APIClient
 from rest_framework.test import APIRequestFactory
@@ -44,9 +45,10 @@ class EmployeeSerializerDefinitionTests(SimpleTestCase):
         self.assertEqual(
             set(serializer.fields),
             {
-                'id', 'employee_id', 'first_name', 'last_name', 'email', 'department', 'designation', 'phone',
-                'hire_date', 'date_of_birth', 'gender', 'address', 'marital_status',
-                'family_relationship', 'family_member_name', 'family_contact_number', 'employment_status',
+                'id', 'employee_id', 'basic_salary', 'first_name', 'middle_name', 'last_name', 'email', 'department', 'designation', 'phone',
+                'hire_date', 'date_of_birth', 'gender', 'address', 'current_address', 'same_as_permanent_address', 'marital_status',
+                'family_relationship', 'family_member_name', 'family_contact_number', 'emergency_contact_number',
+                'emergency_contact_relationship', 'employment_type', 'reporting_manager', 'employment_status',
                 'created_at', 'updated_at',
             },
         )
@@ -111,6 +113,8 @@ class EmployeeRecordAccessTests(TestCase):
             hire_date='2024-01-01',
             date_of_birth='1990-01-01',
             address='Owner address',
+            current_address='Owner address',
+            same_as_permanent_address=True,
         )
         cls.other_employee = Employee.objects.create(
             user=cls.other_user,
@@ -121,6 +125,8 @@ class EmployeeRecordAccessTests(TestCase):
             hire_date='2024-01-01',
             date_of_birth='1992-01-01',
             address='Other employee address',
+            current_address='Other employee address',
+            same_as_permanent_address=True,
         )
         cls.department = department
         cls.designation = designation
@@ -248,6 +254,7 @@ class EmployeeRecordAccessTests(TestCase):
                 'email': 'new.employee@example.com',
                 'phone': '+1 555 123 4569',
                 'address': 'New employee address',
+                'current_address': 'New employee current address',
                 'department': self.department.pk,
                 'designation': self.designation.pk,
                 'hire_date': '2024-02-01',
@@ -267,6 +274,7 @@ class EmployeeRecordAccessTests(TestCase):
         return {
             'first_name': 'Alex', 'last_name': 'Morgan', 'email': 'alex.morgan@example.com',
             'phone': '+1 555 123 4567', 'address': '123 Example Street',
+            'current_address': '123 Example Street',
             'department': self.department.pk, 'designation': self.designation.pk,
             'hire_date': '2024-02-01', 'date_of_birth': '1995-02-01', **overrides,
         }
@@ -281,6 +289,7 @@ class EmployeeRecordAccessTests(TestCase):
         missing_designation = client.post(url, self.employee_payload(designation=None), format='json')
         self.assertEqual(missing_address.status_code, http_status.HTTP_400_BAD_REQUEST)
         self.assertIn('address', missing_address.data)
+        self.assertEqual(missing_address.data['address'][0], 'Please enter a valid address.')
         self.assertIn('email', invalid_email.data)
         self.assertIn('department', missing_department.data)
         self.assertIn('designation', missing_designation.data)
@@ -293,6 +302,32 @@ class EmployeeRecordAccessTests(TestCase):
         ), format='json')
         self.assertEqual(response.status_code, http_status.HTTP_400_BAD_REQUEST)
         self.assertIn('email', response.data)
+        self.assertEqual(response.data['email'][0], 'This email address is already registered.')
+
+    def test_employee_registration_records_the_initial_basic_salary(self):
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        response = client.post(
+            reverse('employee-list'),
+            self.employee_payload(email='salary.employee@example.com', basic_salary='35000.00'),
+            format='json',
+        )
+        self.assertEqual(response.status_code, http_status.HTTP_201_CREATED, response.data)
+        history = SalaryHistory.objects.get(employee_id=response.data['id'])
+        self.assertEqual(str(history.base_salary), '35000.00')
+        self.assertEqual(str(history.effective_from), '2024-02-01')
+
+    def test_same_as_permanent_address_copies_the_address(self):
+        client = APIClient()
+        client.force_authenticate(self.staff_user)
+        payload = self.employee_payload(
+            email='same.address@example.com',
+            current_address='',
+            same_as_permanent_address=True,
+        )
+        response = client.post(reverse('employee-list'), payload, format='json')
+        self.assertEqual(response.status_code, http_status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['current_address'], response.data['address'])
 
     def test_employee_designation_must_match_department(self):
         other_department = Department.objects.create(name='Legal')
@@ -302,6 +337,10 @@ class EmployeeRecordAccessTests(TestCase):
         response = client.post(reverse('employee-list'), self.employee_payload(designation=scoped_designation.pk), format='json')
         self.assertEqual(response.status_code, http_status.HTTP_400_BAD_REQUEST)
         self.assertIn('designation', response.data)
+        self.assertEqual(
+            response.data['designation'][0],
+            'Please select a designation valid for the chosen department.',
+        )
 
     def test_duplicate_employee_id_is_rejected_by_database(self):
         with self.assertRaises(IntegrityError):
